@@ -239,3 +239,16 @@ Script makes two backups:
 - `data-13-backup` in database service folder
 
 Keep this files until you prove that database works correct.
+
+## Переключение package registry
+
+Скрипт `./scripts/switch-pkg-repo` меняет корпоративный registry пакетов в **одном** сервисе для **одного** языка (`composer` | `npm` | `yarn` | `pip`). URL указывается целиком с суффиксом. Lock-файлы обновляются через `elc` (не правкой URL вручную).
+
+```bash
+./scripts/switch-pkg-repo set <repo-path> composer https://pkg.ensi.tech/repository/composer/
+./scripts/switch-pkg-repo set <repo-path> npm https://pkg.ensi.tech/repository/npm/
+./scripts/switch-pkg-repo unset <repo-path> npm
+./scripts/switch-pkg-repo set <repo-path> pip https://pkg.ensi.tech/repository/pypi/simple --dry-run
+```
+
+На хосте нужен `elc` в PATH. Для сервиса с несколькими экосистемами запускайте скрипт отдельно на каждый язык.
