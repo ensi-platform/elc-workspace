@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""Switch package registry config (and regenerate lock via elc) for one service language."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Callable, Iterable, List, Optional, Sequence
+
+LANGS = ("composer", "npm", "yarn", "pip")
+SKIP_DIRS = {"vendor", "node_modules", "venv", ".git", ".yarn", "dist", "storage", "bootstrap"}
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def die(msg: str, code: int = 1) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def ensure_elc() -> str:
+    path = shutil.which("elc")
+    if not path:
+        die("elc not found in PATH")
+    return path
+
+
+def run_elc(repo: Path, args: Sequence[str], dry_run: bool) -> None:
+    cmd = ["elc", *args]
+    log(f"$ (cd {repo}) {' '.join(cmd)}")
+    if dry_run:
+        return
+    result = subprocess.run(cmd, cwd=str(repo))
+    if result.returncode != 0:
+        die(f"command failed with exit code {result.returncode}: {' '.join(cmd)}", result.returncode)
+
+
+def write_text(path: Path, content: str, dry_run: bool) -> None:
+    log(f"write {path}")
+    if not dry_run:
+        path.write_text(content, encoding="utf-8")
+
+
+def delete_file(path: Path, dry_run: bool) -> None:
+    log(f"delete {path}")
+    if not dry_run and path.exists():
+        path.unlink()
+
+
+# --- composer -----------------------------------------------------------------
+
+
+def _is_packagist_disable(entry: Any) -> bool:
+    return isinstance(entry, dict) and entry.get("packagist.org") is False and len(entry) == 1
+
+
+def _is_composer_mirror(entry: Any) -> bool:
+    return isinstance(entry, dict) and entry.get("type") == "composer" and "url" in entry
+
+
+def patch_composer_json(repo: Path, action: str, url: Optional[str], dry_run: bool) -> bool:
+    path = repo / "composer.json"
+    if not path.is_file():
+        die(f"composer.json not found in {repo}")
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    repos: List[Any] = list(data.get("repositories") or [])
+
+    if action == "set":
+        assert url is not None
+        new_repos: List[Any] = []
+        has_packagist_off = False
+        mirror_replaced = False
+        for entry in repos:
+            if _is_packagist_disable(entry):
+                has_packagist_off = True
+                new_repos.append(entry)
+            elif _is_composer_mirror(entry):
+                new_repos.append({"type": "composer", "url": url})
+                mirror_replaced = True
+            else:
+                new_repos.append(entry)
+        if not has_packagist_off:
+            new_repos.insert(0, {"packagist.org": False})
+        if not mirror_replaced:
+            insert_at = 1 if new_repos and _is_packagist_disable(new_repos[0]) else 0
+            new_repos.insert(insert_at, {"type": "composer", "url": url})
+        data["repositories"] = new_repos
+    else:
+        data["repositories"] = [
+            e for e in repos if not _is_packagist_disable(e) and not _is_composer_mirror(e)
+        ]
+        if not data["repositories"]:
+            data.pop("repositories", None)
+
+    content = json.dumps(data, indent=4, ensure_ascii=False) + "\n"
+    write_text(path, content, dry_run)
+    return True
+
+
+def update_composer_lock(repo: Path, dry_run: bool) -> None:
+    lock = repo / "composer.lock"
+    if not lock.is_file():
+        log("skip lock: composer.lock not found")
+        return
+    if dry_run:
+        log("$ (cd %s) elc composer update mirrors" % repo)
+        log("  (fallback if needed: elc composer update --lock --no-install)")
+        return
+    cmd = ["elc", "composer", "update", "mirrors"]
+    log(f"$ (cd {repo}) {' '.join(cmd)}")
+    result = subprocess.run(cmd, cwd=str(repo))
+    if result.returncode == 0:
+        return
+    log("composer update mirrors failed; trying fallback: elc composer update --lock --no-install")
+    run_elc(repo, ["composer", "update", "--lock", "--no-install"], dry_run=False)
+
+
+# --- npm / yarnrc -------------------------------------------------------------
+
+
+def _read_npmrc_lines(path: Path) -> List[str]:
+    if not path.is_file():
+        return []
+    return path.read_text(encoding="utf-8").splitlines()
+
+
+def patch_npmrc(repo: Path, action: str, url: Optional[str], dry_run: bool, create_if_missing: bool) -> bool:
+    path = repo / ".npmrc"
+    lines = _read_npmrc_lines(path)
+    other = [ln for ln in lines if not ln.strip().startswith("registry=")]
+
+    if action == "set":
+        assert url is not None
+        if not path.is_file() and not create_if_missing and not (repo / "package.json").is_file():
+            log(f"skip .npmrc: no package.json in {repo}")
+            return False
+        new_lines = [f"registry={url}"] + other
+        # keep trailing newline style
+        content = "\n".join(new_lines).rstrip() + "\n"
+        write_text(path, content, dry_run)
+        return True
+
+    # unset
+    if not path.is_file():
+        log(f"skip .npmrc: not found in {repo}")
+        return False
+    new_lines = [ln for ln in other if ln.strip() != ""]
+    if not new_lines:
+        delete_file(path, dry_run)
+    else:
+        write_text(path, "\n".join(new_lines).rstrip() + "\n", dry_run)
+    return True
+
+
+def strip_resolved_from_package_lock(path: Path, dry_run: bool) -> int:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    removed = 0
+
+    def walk(node: Any) -> None:
+        nonlocal removed
+        if isinstance(node, dict):
+            if "resolved" in node:
+                del node["resolved"]
+                removed += 1
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(data)
+    content = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    write_text(path, content, dry_run)
+    log(f"removed {removed} resolved field(s) from {path}")
+    return removed
+
+
+def update_npm_lock(repo: Path, dry_run: bool) -> None:
+    lock = repo / "package-lock.json"
+    if not lock.is_file():
+        log("skip lock: package-lock.json not found")
+        return
+    strip_resolved_from_package_lock(lock, dry_run)
+    run_elc(repo, ["npm", "install", "--package-lock-only"], dry_run)
+
+
+def patch_yarnrc_yml(repo: Path, action: str, url: Optional[str], dry_run: bool) -> bool:
+    path = repo / ".yarnrc.yml"
+    if not path.is_file():
+        if action == "set":
+            # only create if yarn project indicators exist
+            if not (repo / "yarn.lock").is_file() and not (repo / "package.json").is_file():
+                return False
+            content = f'npmRegistryServer: "{url}"\n'
+            write_text(path, content, dry_run)
+            return True
+        return False
+
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    kept: List[str] = []
+    for ln in lines:
+        if re.match(r"^\s*npmRegistryServer\s*:", ln):
+            continue
+        kept.append(ln)
+
+    if action == "set":
+        assert url is not None
+        kept.append(f'npmRegistryServer: "{url}"')
+        write_text(path, "\n".join(kept).rstrip() + "\n", dry_run)
+    else:
+        if not kept or all(not ln.strip() for ln in kept):
+            delete_file(path, dry_run)
+        else:
+            write_text(path, "\n".join(kept).rstrip() + "\n", dry_run)
+    return True
+
+
+def strip_resolved_from_yarn_lock(path: Path, dry_run: bool) -> int:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    new_lines: List[str] = []
+    removed = 0
+    for ln in lines:
+        if re.match(r"^\s*resolved\s+", ln):
+            removed += 1
+            continue
+        new_lines.append(ln)
+    write_text(path, "\n".join(new_lines).rstrip() + "\n", dry_run)
+    log(f"removed {removed} resolved line(s) from {path}")
+    return removed
+
+
+def update_yarn_lock(repo: Path, dry_run: bool) -> None:
+    lock = repo / "yarn.lock"
+    if not lock.is_file():
+        log("skip lock: yarn.lock not found")
+        return
+    strip_resolved_from_yarn_lock(lock, dry_run)
+    run_elc(repo, ["yarn", "install"], dry_run)
+
+
+# --- pip ----------------------------------------------------------------------
+
+
+def iter_requirements_txt(repo: Path) -> Iterable[Path]:
+    for root, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for name in files:
+            if name == "requirements.txt":
+                yield Path(root) / name
+
+
+def patch_requirements_file(path: Path, action: str, url: Optional[str], dry_run: bool) -> bool:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    without_index = [ln for ln in lines if not ln.strip().startswith("--index-url")]
+
+    if action == "set":
+        assert url is not None
+        # drop leading blank lines after removing old index
+        while without_index and without_index[0].strip() == "":
+            without_index.pop(0)
+        new_lines = [f"--index-url {url}", ""] + without_index
+    else:
+        new_lines = without_index
+        while new_lines and new_lines[0].strip() == "":
+            new_lines.pop(0)
+
+    content = "\n".join(new_lines).rstrip() + "\n"
+    write_text(path, content, dry_run)
+    return True
+
+
+def patch_pip(repo: Path, action: str, url: Optional[str], dry_run: bool) -> None:
+    files = list(iter_requirements_txt(repo))
+    if not files:
+        die(f"no requirements.txt found under {repo}")
+    for path in files:
+        patch_requirements_file(path, action, url, dry_run)
+
+
+# --- dispatch -----------------------------------------------------------------
+
+
+def handle_composer(repo: Path, action: str, url: Optional[str], dry_run: bool) -> None:
+    patch_composer_json(repo, action, url, dry_run)
+    update_composer_lock(repo, dry_run)
+
+
+def handle_npm(repo: Path, action: str, url: Optional[str], dry_run: bool) -> None:
+    patch_npmrc(repo, action, url, dry_run, create_if_missing=True)
+    update_npm_lock(repo, dry_run)
+
+
+def handle_yarn(repo: Path, action: str, url: Optional[str], dry_run: bool) -> None:
+    patch_npmrc(repo, action, url, dry_run, create_if_missing=bool((repo / "package.json").is_file()))
+    patch_yarnrc_yml(repo, action, url, dry_run)
+    update_yarn_lock(repo, dry_run)
+
+
+def handle_pip(repo: Path, action: str, url: Optional[str], dry_run: bool) -> None:
+    patch_pip(repo, action, url, dry_run)
+    log("skip lock: pip has no lockfile with absolute package URLs in these services")
+
+
+HANDLERS: dict[str, Callable[[Path, str, Optional[str], bool], None]] = {
+    "composer": handle_composer,
+    "npm": handle_npm,
+    "yarn": handle_yarn,
+    "pip": handle_pip,
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="switch-pkg-repo",
+        description=(
+            "Change or remove package registry override for one language in one service repo. "
+            "Lock files are regenerated via elc (not by string-replacing URLs)."
+        ),
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print planned changes and elc commands without writing files or running elc",
+    )
+
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    set_p = sub.add_parser("set", help="Set registry URL for a language")
+    set_p.add_argument("repo_path", type=Path, help="Path to service repository root")
+    set_p.add_argument("lang", choices=LANGS, help="Package ecosystem")
+    set_p.add_argument("registry_url", help="Full registry URL including ecosystem suffix")
+
+    unset_p = sub.add_parser("unset", help="Remove registry override (use defaults)")
+    unset_p.add_argument("repo_path", type=Path, help="Path to service repository root")
+    unset_p.add_argument("lang", choices=LANGS, help="Package ecosystem")
+
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    repo = args.repo_path.expanduser().resolve()
+    if not repo.is_dir():
+        die(f"repo path is not a directory: {repo}")
+
+    dry_run: bool = args.dry_run
+    action: str = args.command
+    lang: str = args.lang
+    url: Optional[str] = getattr(args, "registry_url", None)
+
+    if action == "set":
+        assert url is not None
+        url = url.strip()
+        if not url:
+            die("registry URL is empty")
+        if not (url.startswith("http://") or url.startswith("https://")):
+            die(f"registry URL must start with http:// or https://: {url}")
+
+    if not dry_run:
+        ensure_elc()
+    else:
+        if not shutil.which("elc"):
+            log("warning: elc not found in PATH (ok for --dry-run config preview)")
+
+    log(f"{action} {lang} in {repo}" + (f" -> {url}" if url else ""))
+    HANDLERS[lang](repo, action, url, dry_run)
+    log("done" + (" (dry-run)" if dry_run else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
