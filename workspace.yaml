@@ -304,7 +304,10 @@ services:
       - app
       - backend
     dependencies:
-      proxy: [ default ]
+      database: [default, hook]
+      proxy:    [default]
+    variables:
+      DB_NAME: cms_cms
 
   communication-communication:
     extends: swoole-8.4
@@ -421,7 +424,10 @@ services:
       - app
       - backend
     dependencies:
-      proxy: [ default ]
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: logistic_geo
 
   logistic-logistic:
     extends: swoole-8.4
@@ -463,6 +469,20 @@ services:
     dependencies:
       database: [default, hook]
       proxy:    [default]
+    variables:
+      DB_NAME: orders_baskets
+
+  orders-baskets-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_ORDERS_BASKETS_GO_PATH:-orders/baskets-go}
+    repository: git@gitlab.com:greensight/ensi/orders/baskets-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
     variables:
       DB_NAME: orders_baskets
 
@@ -514,7 +534,10 @@ services:
       - app
       - backend
     dependencies:
-      proxy: [ default ]
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: orders_packing
 
   reviews-reviews:
     extends: swoole-8.4
