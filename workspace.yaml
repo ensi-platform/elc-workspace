@@ -444,6 +444,20 @@ services:
       DB_NAME: logistic_logistic
       DB_EXT: postgis
 
+  logistic-logistic-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_LOGISTIC_LOGISTIC_GO_PATH:-logistic/logistic-go}
+    repository: git@gitlab.com:greensight/ensi/logistic/logistic-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: logistic_logistic
+
   marketing-marketing:
     extends: swoole-8.4
     path: ${APPS_ROOT}/${SVC_MARKETING_MARKETING_PATH:-marketing/marketing}
