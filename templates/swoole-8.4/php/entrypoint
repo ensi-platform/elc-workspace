@@ -29,6 +29,9 @@ if [ "${DEBUG_HOST}" != "" ]; then
     sed 's/request_terminate_timeout =.*/request_terminate_timeout = 3600s/' -i /usr/local/etc/php-fpm.d/www.conf
 fi
 
-PHP_IDE_CONFIG=serverName=local \
-OCTANE_SHOW_FATAL_ERROR=true \
-php artisan octane:swoole --watch --host=0.0.0.0 --workers=1 --task-workers=1 || sleep 3600
+export DEV_SWOOLE_WORKERS="${DEV_SWOOLE_WORKERS:-auto}"
+
+export PHP_IDE_CONFIG=serverName=local
+export OCTANE_SHOW_FATAL_ERROR=true
+
+air -c /usr/local/etc/air.toml || sleep 3600

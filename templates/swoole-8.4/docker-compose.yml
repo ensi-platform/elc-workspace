@@ -16,6 +16,7 @@ services:
       HOME: /tmp/home
       COMPOSER_HOME: /tmp/home/composer
       COMPOSER_CACHE_DIR: /tmp/home/composer_cache
+      DEV_SWOOLE_WORKERS: "$DEV_SWOOLE_WORKERS"
     working_dir: /var/www
     stop_grace_period: 0s
     entrypoint:
@@ -27,6 +28,8 @@ services:
       - "$HOME_PATH/.config:/.config"
       - "$PACKAGES_PATH:$PACKAGES_PATH"
       - "$TPL_PATH/php/entrypoint:/usr/local/bin/entrypoint"
+      - "$TPL_PATH/php/start-octane:/usr/local/bin/start-octane"
+      - "$TPL_PATH/php/air.toml:/usr/local/etc/air.toml"
       - "$WORKSPACE_PATH/services/es/data:/var/data"
       - "$WORKSPACE_PATH/services/elastic/synonyms:/var/synonyms"
     networks:
@@ -35,6 +38,7 @@ services:
     image: $NGINX_IMAGE
     volumes:
       - "$SVC_PATH:/var/www"
+      - "$TPL_PATH/nginx/nginx.conf:/etc/nginx/nginx.conf"
       - "$TPL_PATH/nginx/default.conf.template:/etc/nginx/conf.d/default.conf"
     network_mode: "service:app"
     depends_on:

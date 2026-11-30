@@ -1,0 +1,23 @@
+root = "/var/www"
+tmp_dir = "storage/framework/air"
+
+[build]
+# start-octane dumps state and execs urgent-swoole-server
+cmd = "true"
+entrypoint = ["/usr/local/bin/start-octane"]
+include_ext = ["php"]
+include_file = [".env"]
+exclude_dir = ["vendor", "storage", "node_modules", "bootstrap/cache", ".git", "public", "tests", "tmp"]
+exclude_unchanged = true
+delay = 1000
+send_interrupt = true
+kill_delay = "2s"
+stop_on_error = true
+poll = false
+
+[log]
+time = false
+main_only = false
+
+[misc]
+clean_on_exit = true
