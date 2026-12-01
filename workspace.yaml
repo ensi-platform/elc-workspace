@@ -242,6 +242,20 @@ services:
     variables:
       DB_NAME: catalog_feed
 
+  catalog-feed-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_CATALOG_FEED_GO_PATH:-catalog/feed-go}
+    repository: git@gitlab.com:greensight/ensi/catalog/feed-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: catalog_feed
+
   catalog-offers:
     extends: swoole-8.4
     path: ${APPS_ROOT}/${SVC_CATALOG_OFFERS_PATH:-catalog/offers}
@@ -253,6 +267,20 @@ services:
     dependencies:
       database: [default, hook]
       proxy:    [default]
+    variables:
+      DB_NAME: catalog_offers
+
+  catalog-offers-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_CATALOG_OFFERS_GO_PATH:-catalog/offers-go}
+    repository: git@gitlab.com:greensight/ensi/catalog/offers-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
     variables:
       DB_NAME: catalog_offers
 
