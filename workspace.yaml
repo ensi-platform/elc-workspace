@@ -583,6 +583,20 @@ services:
     variables:
       DB_NAME: units_action_audit
 
+  units-action-audit-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_UNITS_ACTION_AUDIT_GO_PATH:-units/action-audit-go}
+    repository: git@gitlab.com:greensight/ensi/units/action-audit-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: units_action_audit
+
   units-admin-auth:
     extends: swoole-8.4
     path: ${APPS_ROOT}/${SVC_UNITS_ADMIN_AUTH_PATH:-units/admin-auth}
@@ -694,11 +708,27 @@ modules:
     tags:
       - code
       - lib
+  action-audit-client-go:
+    path: ${PACKAGES_PATH}/action-audit-client-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/action-audit-client-go
+    repository: git@gitlab.com:greensight/ensi/units/clients/action-audit-client-go.git
+    tags:
+      - code
+      - lib
   action-audit-event-producer:
     path: ${PACKAGES_PATH}/action-audit-event-producer
     hosted_in: cms-cms
     exec_path: ${PACKAGES_PATH}/action-audit-event-producer
     repository: git@gitlab.com:greensight/ensi/packages/action-audit-event-producer.git
+    tags:
+      - code
+      - lib
+  action-audit-event-producer-go:
+    path: ${PACKAGES_PATH}/action-audit-event-producer-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/action-audit-event-producer-go
+    repository: git@gitlab.com:greensight/ensi/packages/action-audit-event-producer-go.git
     tags:
       - code
       - lib
