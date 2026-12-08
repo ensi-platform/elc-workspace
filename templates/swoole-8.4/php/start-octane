@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+
+cd /var/www
+
+STATE_FILE="/var/www/storage/logs/octane-server-state.json"
+
+# "auto" means take the worker count from the service .env, so it is picked up on every restart
+WORKERS="${DEV_SWOOLE_WORKERS:-auto}"
+if [ "$WORKERS" = "auto" ] || [ -z "$WORKERS" ]; then
+    WORKERS=$(sed "s/^#.*//" /var/www/.env | grep -oE 'DEV_SWOOLE_WORKERS=.*' | sed -r 's/DEV_SWOOLE_WORKERS=(.*)/\1/' || true)
+fi
+case "$WORKERS" in
+    ''|*[!0-9]*) WORKERS=1 ;;
+esac
+
+# Wait until previous swoole (killed by air) releases the port
+for _ in $(seq 1 40); do
+    if php -r 'exit(@fsockopen("127.0.0.1", 8000) ? 0 : 1);' 2>/dev/null; then
+        sleep 0.25
+        continue
+    fi
+    break
+done
+
+# Drop stale PIDs from a previous container run (mounted volume).
+# Otherwise dump-server-state may treat reused PIDs as a live server.
+rm -f "$STATE_FILE"
+
+php artisan octane:dump-server-state \
+    --host=0.0.0.0 \
+    --port=8000 \
+    --workers="${WORKERS}" \
+    --task-workers=1
+
+export APP_BASE_PATH="${APP_BASE_PATH:-/var/www}"
+export LARAVEL_OCTANE=1
+
+exec php vendor/bin/urgent-swoole-server "$STATE_FILE"

@@ -18,3 +18,16 @@ RUN addgroup -g $GROUP_ID developer
 RUN adduser -u $USER_ID -S -D -H -G developer developer
 RUN addgroup www-data developer
 RUN addgroup developer www-data
+
+# air — live reload for octane/swoole in local workspace
+ARG AIR_VERSION=1.67.4
+RUN set -eux; \
+    arch="$(uname -m)"; \
+    case "$arch" in \
+      x86_64) air_arch=amd64 ;; \
+      aarch64) air_arch=arm64 ;; \
+      *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -sSfL "https://github.com/air-verse/air/releases/download/v${AIR_VERSION}/air_${AIR_VERSION}_linux_${air_arch}.tar.gz" \
+      | tar -xz -C /usr/local/bin air; \
+    chmod +x /usr/local/bin/air
