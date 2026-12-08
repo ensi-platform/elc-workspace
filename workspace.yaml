@@ -244,6 +244,20 @@ services:
     variables:
       DB_NAME: catalog_feed
 
+  catalog-feed-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_CATALOG_FEED_GO_PATH:-catalog/feed-go}
+    repository: git@gitlab.com:greensight/ensi/catalog/feed-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: catalog_feed
+
   catalog-offers:
     extends: swoole-8.4
     path: ${APPS_ROOT}/${SVC_CATALOG_OFFERS_PATH:-catalog/offers}
@@ -255,6 +269,20 @@ services:
     dependencies:
       database: [default, hook]
       proxy:    [default]
+    variables:
+      DB_NAME: catalog_offers
+
+  catalog-offers-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_CATALOG_OFFERS_GO_PATH:-catalog/offers-go}
+    repository: git@gitlab.com:greensight/ensi/catalog/offers-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
     variables:
       DB_NAME: catalog_offers
 
@@ -325,6 +353,20 @@ services:
     variables:
       DB_NAME: communication_communication_manager
 
+  communication-communication-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_COMMUNICATION_COMMUNICATION_GO_PATH:-communication-communication-go}
+    repository: git@gitlab.com:greensight/ensi/communication-communication-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: communication_communication_manager
+
   communication-im:
     extends: swoole-8.4
     path: ${APPS_ROOT}/${SVC_COMMUNICATION_INTERNAL_MESSENGER_PATH:-communication/internal-messenger}
@@ -336,6 +378,20 @@ services:
     dependencies:
       database: [default, hook]
       proxy:    [default]
+    variables:
+      DB_NAME: communication_internal_messenger
+
+  communication-im-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_COMMUNICATION_INTERNAL_MESSENGER_GO_PATH:-communication/internal-messenger-go}
+    repository: git@gitlab.com:greensight/ensi/communication/internal-messenger-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
     variables:
       DB_NAME: communication_internal_messenger
 
@@ -380,6 +436,20 @@ services:
       proxy:    [default]
     variables:
       DB_NAME: customers_customer_auth
+
+  customers-customer-auth-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMER_AUTH_GO_PATH:-customers-customer-auth-go}
+    repository: git@gitlab.com:greensight/ensi/customers/customer-auth-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: communication_internal_messenger
 
   customer-api-gateway:
     extends: swoole-8.4
@@ -445,6 +515,20 @@ services:
     variables:
       DB_NAME: logistic_logistic
       DB_EXT: postgis
+
+  logistic-logistic-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_LOGISTIC_LOGISTIC_GO_PATH:-logistic/logistic-go}
+    repository: git@gitlab.com:greensight/ensi/logistic/logistic-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: logistic_logistic
 
   marketing-marketing:
     extends: swoole-8.4
@@ -608,6 +692,20 @@ services:
     dependencies:
       database: [default, hook]
       proxy:    [default]
+    variables:
+      DB_NAME: units_admin_auth
+
+  units-admin-auth-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_UNITS_ADMIN_AUTH_GO_PATH:-units/admin-auth-go}
+    repository: git@gitlab.com:greensight/ensi/units/admin-auth-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
     variables:
       DB_NAME: units_admin_auth
 
