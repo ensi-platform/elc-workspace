@@ -409,6 +409,20 @@ services:
     variables:
       DB_NAME: customers_crm
 
+  customers-crm-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CRM_GO_PATH:-customers/crm-go}
+    repository: git@gitlab.com:greensight/ensi/customers/crm-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: customers_crm
+
   customers-customers:
     extends: swoole-8.4
     path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMERS_PATH:-customers/customers}
@@ -420,6 +434,20 @@ services:
     dependencies:
       database: [default, hook]
       proxy:    [default]
+    variables:
+      DB_NAME: customers_customers
+
+  customers-customers-go:
+    extends: go
+    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMERS_GO_PATH:-customers/customers-go}
+    repository: git@gitlab.com:greensight/ensi/customers/customers-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
     variables:
       DB_NAME: customers_customers
 
