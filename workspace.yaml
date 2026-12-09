@@ -439,7 +439,7 @@ services:
 
   customers-customer-auth-go:
     extends: go
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMER_AUTH_GO_PATH:-customers-customer-auth-go}
+    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMER_AUTH_GO_PATH:-customers/customer-auth-go}
     repository: git@gitlab.com:greensight/ensi/customers/customer-auth-go.git
     tags:
       - code
