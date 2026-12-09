@@ -1,0 +1,183 @@
+#!/bin/bash
+# Bring up a local shop that can place an order through customer-api-gateway.
+# Run after ./scripts/reset-state, from any directory.
+# Kafka consumers and the PIM queue worker stay in tmux session ensi-orders.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+log() {
+    printf '\n== %s\n' "$*"
+}
+
+set_env() {
+    local file=$1 key=$2 value=$3
+    python3 - "$file" "$key" "$value" <<'PY'
+import sys
+path, key, value = sys.argv[1:]
+lines = open(path).read().splitlines()
+prefix = key + "="
+found = False
+out = []
+for line in lines:
+    if line.startswith(prefix):
+        out.append(prefix + value)
+        found = True
+    else:
+        out.append(line)
+if not found:
+    out.append(prefix + value)
+open(path, "w").write("\n".join(out) + "\n")
+PY
+}
+
+svc_path() {
+    elc vars "$1" | sed -En 's/^SVC_PATH=(.*)/\1/p'
+}
+
+password_client() {
+    local service=$1 name=$2
+    elc --no-tty exec -c "$service" php artisan tinker --execute="
+\$client = app(\\Laravel\\Passport\\ClientRepository::class)->createPasswordGrantClient(null, '${name}', 'http://localhost', 'users');
+echo 'CLIENT '.\$client->getKey().' '.\$client->plainSecret.PHP_EOL;
+" | sed -n 's/^CLIENT //p' | tail -n 1
+}
+
+wait_rows() {
+    local db=$1 sql=$2
+    local count
+    for _ in $(seq 1 90); do
+        count="$(elc --no-tty exec -c database psql -Upostgres -d "$db" -tAc "$sql" | tr -dc '0-9')"
+        if [ -n "$count" ] && [ "$count" -gt 0 ]; then
+            echo "$count"
+            return 0
+        fi
+        sleep 2
+    done
+    echo "no rows in ${db}: ${sql}" >&2
+    return 1
+}
+
+# One migration per database. When a Go service uses the PHP service database, the PHP service migrates it.
+migrate_service() {
+    local service=$1
+    if [[ "$service" == *-go ]]; then
+        elc --no-tty exec -c "$service" /var/www/artisan migrate --force
+    else
+        elc --no-tty exec -c "$service" php artisan migrate --force
+    fi
+}
+
+log "infrastructure"
+elc start proxy database redis kafka elastic
+"$root/scripts/create-dbs"
+"$root/scripts/create-topics"
+
+log "applications"
+mapfile -t backends < <(elc list --tag=backend)
+elc start "${backends[@]}"
+
+declare -A migration_service_by_db=()
+for service in "${backends[@]}"; do
+    db="$(elc vars "$service" | sed -En 's/^DB_NAME=(.*)/\1/p')"
+    [ -n "$db" ] || continue
+    current="${migration_service_by_db[$db]:-}"
+    if [ -z "$current" ] || [[ "$current" == *-go && "$service" != *-go ]]; then
+        migration_service_by_db[$db]="$service"
+    fi
+done
+
+for db in "${!migration_service_by_db[@]}"; do
+    service="${migration_service_by_db[$db]}"
+    printf 'migrate %-28s %s\n' "$db" "$service"
+    migrate_service "$service"
+done
+
+log "passport"
+elc --no-tty exec -c units-admin-auth php artisan passport:keys --force
+elc --no-tty exec -c units-seller-auth php artisan passport:keys --force
+elc --no-tty exec -c customers-customer-auth php artisan passport:keys --force
+
+read -r admin_id admin_secret <<<"$(password_client units-admin-auth admin-gui)"
+read -r seller_id seller_secret <<<"$(password_client units-seller-auth seller-gui)"
+read -r customer_id customer_secret <<<"$(password_client customers-customer-auth customer-api-gateway)"
+
+set_env "$(svc_path admin-gui-backend)/.env" UNITS_ADMIN_AUTH_SERVICE_CLIENT_ID "$admin_id"
+set_env "$(svc_path admin-gui-backend)/.env" UNITS_ADMIN_AUTH_SERVICE_CLIENT_SECRET "$admin_secret"
+set_env "$(svc_path seller-gui-backend)/.env" UNITS_SELLER_AUTH_SERVICE_CLIENT_ID "$seller_id"
+set_env "$(svc_path seller-gui-backend)/.env" UNITS_SELLER_AUTH_SERVICE_CLIENT_SECRET "$seller_secret"
+set_env "$(svc_path customer-api-gateway)/.env" CUSTOMERS_CUSTOMER_AUTH_SERVICE_CLIENT_ID "$customer_id"
+set_env "$(svc_path customer-api-gateway)/.env" CUSTOMERS_CUSTOMER_AUTH_SERVICE_CLIENT_SECRET "$customer_secret"
+
+elc restart admin-gui-backend seller-gui-backend customer-api-gateway
+
+# Assigned here, not at the top: elc vars output is large and a later edit must not reuse the name "session".
+tmux_session=ensi-orders
+log "tmux session ${tmux_session}"
+if tmux has-session -t "$tmux_session" 2>/dev/null; then
+    tmux kill-session -t "$tmux_session"
+fi
+tmux new-session -d -s "$tmux_session" -n offers-kafka -c "$root" \
+    "elc --no-tty exec -c catalog-offers php artisan kafka:consume published-products,stores"
+tmux new-window -d -t "${tmux_session}:" -n cache-kafka -c "$root" \
+    "elc --no-tty exec -c catalog-catalog-cache php artisan kafka:consume offers,brands,categories,properties,property-directory-values,actual-category-properties,published-products,published-images,published-property-values,category-product-links,product-groups,product-group-products"
+
+pim_env="$(svc_path catalog-pim)/.env"
+queue_connection=""
+if [ -f "$pim_env" ]; then
+    queue_connection="$(sed -n 's/^QUEUE_CONNECTION=//p' "$pim_env" | tail -n 1 || true)"
+fi
+if [ "$queue_connection" = "redis" ]; then
+    tmux new-window -d -t "${tmux_session}:" -n pim-queue -c "$root" \
+        "elc --no-tty exec -c catalog-pim php artisan queue:work"
+fi
+
+log "sellers, stores, catalog"
+elc --no-tty exec -c units-bu php artisan db:seed --force
+
+bu_seller="$(elc --no-tty exec -c database psql -Upostgres -d units_bu -tAc 'select id from sellers order by id limit 1;' | tr -dc '0-9')"
+elc --no-tty exec -c units-seller-auth php artisan tinker --execute="
+\$user = new App\\Domain\\Users\\Models\\User();
+\$user->seller_id = ${bu_seller};
+\$user->login = 'seller@example.com';
+\$user->password = 'secret';
+\$user->active = true;
+\$user->first_name = 'Seller';
+\$user->last_name = 'Local';
+\$user->phone = '+79990000001';
+\$user->email = 'seller@example.com';
+\$user->save();
+echo 'seller user '.\$user->id.PHP_EOL;
+"
+
+elc --no-tty exec -c units-admin-auth php artisan user:create-with-role admin secret
+
+# catalog-pim is often APP_ENV=production, and catalog:generate then asks for confirmation.
+printf 'yes\n' | elc --no-tty exec -c catalog-pim php artisan catalog:generate 20
+
+log "wait until offers exist"
+wait_rows catalog_offers 'select count(*) from offers' >/dev/null
+elc --no-tty exec -c catalog-offers php artisan debug:activate-all-offers
+wait_rows catalog_catalog_cache 'select count(*) from offers' >/dev/null
+
+log "storefront index and delivery prices"
+elc --no-tty exec -c catalog-catalog-cache php artisan elastic:index-migrate
+elc --no-tty exec -c catalog-catalog-cache php artisan offers:all-indexing
+elc --no-tty exec -c logistic-logistic php artisan db:seed --force
+
+log "buyer"
+curl -sS -X POST http://customer-api-gateway.ensi.127.0.0.1.nip.io/api/v1/auth/user \
+  -H 'Content-Type: application/json' \
+  -d '{"login":"buyer@example.com","password":"secret","first_name":"Buyer","last_name":"Local","phone":"+79990000002"}'
+
+cat <<EOF
+
+Ready.
+  admin:   admin / secret
+  seller:  seller@example.com / secret  (seller_id=${bu_seller})
+  buyer:   buyer@example.com / secret
+  gateway: http://customer-api-gateway.ensi.127.0.0.1.nip.io
+  tmux:    tmux attach -t ${tmux_session}
+EOF

@@ -64,7 +64,9 @@ templates:
 
 services:
 
-  # ====== INFRA
+  ######################
+  #        INFRA       #
+  ######################
 
   proxy:
     path: ${WORKSPACE_PATH}/services/proxy
@@ -76,15 +78,18 @@ services:
   database:
     path: ${WORKSPACE_PATH}/services/database
     variables:
-      APP_IMAGE: dockerhub.greensight.ru/services/postgis:17-3.4 #original docker image - postgis/postgis:17-3.4
+      # original docker image - postgis/postgis:17-3.4
+      APP_IMAGE: dockerhub.greensight.ru/services/postgis:17-3.4
     tags:
       - system
 
   es:
     path: ${WORKSPACE_PATH}/services/es
     variables:
-      NGINX_IMAGE: dockerhub.greensight.ru/services/nginx:1.29-alpine3.22  #original docker image - nginx:1.29-alpine3.22
-      IMGPROXY_IMAGE: dockerhub.greensight.ru/services/imgproxy:v3.30.0 #original docker image - darthsim/imgproxy:v3.30.0
+      # original docker image - nginx:1.29-alpine3.22
+      NGINX_IMAGE: dockerhub.greensight.ru/services/nginx:1.29-alpine3.22
+      # original docker image - darthsim/imgproxy:v3.30.0
+      IMGPROXY_IMAGE: dockerhub.greensight.ru/services/imgproxy:v3.30.0
     tags:
       - system
     dependencies:
@@ -94,15 +99,18 @@ services:
     path: ${WORKSPACE_PATH}/services/elastic
     compose_file: ${SVC_PATH}/elastic.yml
     variables:
-      APP_IMAGE: dockerhub.greensight.ru/services/elasticsearch:8.19.4 # original docker image - docker.io/library/elasticsearch:8.19.4
+      # original docker image - docker.io/library/elasticsearch:8.19.4
+      APP_IMAGE: dockerhub.greensight.ru/services/elasticsearch:8.19.4
       JAVA_MEMORY: '512m'
     tags:
       - system
+
   kibana:
     path: ${WORKSPACE_PATH}/services/elastic
     compose_file: ${SVC_PATH}/kibana.yml
     variables:
-      APP_IMAGE: dockerhub.greensight.ru/services/kibana:8.19.4 # original docker image - docker.io/library/kibana:8.19.4
+      # original docker image - docker.io/library/kibana:8.19.4
+      APP_IMAGE: dockerhub.greensight.ru/services/kibana:8.19.4
     tags:
       - system
     dependencies:
@@ -116,11 +124,13 @@ services:
       APP_IMAGE: dockerhub.greensight.ru/services/redis:8.2.1-alpine
     tags:
       - system
+
   redis-ui:
     path: ${WORKSPACE_PATH}/services/redis
     compose_file: ${SVC_PATH}/redis-ui.yml
     variables:
-      APP_IMAGE: dockerhub.greensight.ru/services/redis-commander:latest #original docker image - rediscommander/redis-commander:latest
+      # original docker image - rediscommander/redis-commander:latest
+      APP_IMAGE: dockerhub.greensight.ru/services/redis-commander:latest
     tags:
       - debug
     dependencies:
@@ -131,14 +141,17 @@ services:
     path: ${WORKSPACE_PATH}/services/kafka
     compose_file: ${SVC_PATH}/kafka.yml
     variables:
-      KAFKA_IMAGE: dockerhub.greensight.ru/services/kafka:4.1.0 #original docker image - apache/kafka:4.1.0
+      # original docker image - apache/kafka:4.1.0
+      KAFKA_IMAGE: dockerhub.greensight.ru/services/kafka:4.1.0
     tags:
       - system
+
   kafka-ui:
     path: ${WORKSPACE_PATH}/services/kafka
     compose_file: ${SVC_PATH}/kafka-ui.yml
     variables:
-      APP_IMAGE: dockerhub.greensight.ru/services/kafka-ui:1.3.0 #original docker image - ghcr.io/kafbat/kafka-ui:1.3.0
+      # original docker image - ghcr.io/kafbat/kafka-ui:1.3.0
+      APP_IMAGE: dockerhub.greensight.ru/services/kafka-ui:1.3.0
     tags:
       - debug
     dependencies:
@@ -156,11 +169,319 @@ services:
     dependencies:
       proxy: [default]
 
-  # ======= APPS
+  ######################
+  #       actual       #
+  ######################
+
+  catalog-catalog-cache-go:
+    extends: go
+    path: ${APPS_ROOT}/catalog/catalog-cache-go
+    repository: git@gitlab.com:greensight/ensi/catalog/catalog-cache-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+
+  catalog-feed-go:
+    extends: go
+    path: ${APPS_ROOT}/catalog/feed-go
+    repository: git@gitlab.com:greensight/ensi/catalog/feed-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: catalog_feed
+
+  catalog-offers-go:
+    extends: go
+    path: ${APPS_ROOT}/catalog/offers-go
+    repository: git@gitlab.com:greensight/ensi/catalog/offers-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: catalog_offers
+
+  catalog-pim-go:
+    extends: go
+    path: ${APPS_ROOT}/catalog/pim-go
+    repository: git@gitlab.com:greensight/ensi/catalog/pim-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+
+  cms-cms-go:
+    extends: go
+    path: ${APPS_ROOT}/cms/cms-go
+    repository: git@gitlab.com:greensight/ensi/cms/cms-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      database: [default, hook]
+      proxy:    [default]
+    variables:
+      DB_NAME: cms_cms
+
+  communication-communication-go:
+    extends: go
+    path: ${APPS_ROOT}/communication/communication-go
+    repository: git@gitlab.com:greensight/ensi/communication/communication-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: communication_communication_manager
+
+  communication-im-go:
+    extends: go
+    path: ${APPS_ROOT}/communication/internal-messenger-go
+    repository: git@gitlab.com:greensight/ensi/communication/internal-messenger-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: communication_internal_messenger
+
+  customer-api-gateway-go:
+    extends: go
+    path: ${APPS_ROOT}/customer-gui/customer-api-gateway-go
+    repository: git@gitlab.com:greensight/ensi/customer-gui/customer-api-gateway-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy:    [default]
+
+  customers-crm-go:
+    extends: go
+    path: ${APPS_ROOT}/customers/crm-go
+    repository: git@gitlab.com:greensight/ensi/customers/crm-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: customers_crm
+
+  customers-customer-auth-go:
+    extends: go
+    path: ${APPS_ROOT}/customers/customer-auth-go
+    repository: git@gitlab.com:greensight/ensi/customers/customer-auth-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: customers_customer_auth
+
+  customers-customers-go:
+    extends: go
+    path: ${APPS_ROOT}/customers/customers-go
+    repository: git@gitlab.com:greensight/ensi/customers/customers-go.git
+    tags:
+      - code
+      - app
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: customers_customers
+
+  logistic-geo-go:
+    extends: go
+    path: ${APPS_ROOT}/logistic/geo-go
+    repository: git@gitlab.com:greensight/ensi/logistic/geo-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: logistic_geo
+
+  logistic-logistic-go:
+    extends: go
+    path: ${APPS_ROOT}/logistic/logistic-go
+    repository: git@gitlab.com:greensight/ensi/logistic/logistic-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: logistic_logistic
+
+  marketing-marketing-go:
+    extends: go
+    path: ${APPS_ROOT}/marketing/marketing-go
+    repository: git@gitlab.com:greensight/ensi/marketing/marketing-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: marketing_marketing
+
+  orders-baskets-go:
+    extends: go
+    path: ${APPS_ROOT}/orders/baskets-go
+    repository: git@gitlab.com:greensight/ensi/orders/baskets-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: orders_baskets
+
+  orders-oms-go:
+    extends: go
+    path: ${APPS_ROOT}/orders/oms-go
+    repository: git@gitlab.com:greensight/ensi/orders/oms-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+
+  orders-packing-go:
+    extends: go
+    path: ${APPS_ROOT}/orders/packing-go
+    repository: git@gitlab.com:greensight/ensi/orders/packing-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: orders_packing
+
+  units-action-audit-go:
+    extends: go
+    path: ${APPS_ROOT}/units/action-audit-go
+    repository: git@gitlab.com:greensight/ensi/units/action-audit-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: units_action_audit
+
+  units-admin-auth-go:
+    extends: go
+    path: ${APPS_ROOT}/units/admin-auth-go
+    repository: git@gitlab.com:greensight/ensi/units/admin-auth-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: units_admin_auth
+
+  units-bu-go:
+    extends: go
+    path: ${APPS_ROOT}/units/bu-go
+    repository: git@gitlab.com:greensight/ensi/units/bu-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: units_bu
+
+  units-seller-auth-go:
+    extends: go
+    path: ${APPS_ROOT}/units/seller-auth-go
+    repository: git@gitlab.com:greensight/ensi/units/seller-auth-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy:    [default]
+      database: [default, hook]
+    variables:
+      DB_NAME: units_seller_auth
+
+
+  ######################
+  #       legacy       #
+  ######################
 
   admin-gui-backend:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_ADMIN_GUI_BACKEND_PATH:-admin-gui/admin-gui-backend}
+    path: ${APPS_ROOT}/admin-gui/admin-gui-backend
     repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-backend.git
     tags:
       - code
@@ -170,9 +491,37 @@ services:
     dependencies:
       proxy:    [default]
 
+  admin-gui-frontend:
+    extends: nodejs-next-dev
+    path: ${APPS_ROOT}/admin-gui/admin-gui-frontend
+    variables:
+      API_HOST: http://admin-gui-backend.${BASE_DOMAIN}
+    repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-frontend.git
+    tags:
+      - code
+      - app
+      - app-front
+    dependencies:
+      proxy:    [default]
+
+  reviews-reviews:
+    extends: swoole-8.4
+    path: ${APPS_ROOT}/reviews/reviews
+    repository: git@gitlab.com:greensight/ensi/reviews/reviews.git
+    tags:
+      - code
+      - app
+      - app-php
+      - backend
+    dependencies:
+      database: [default, hook]
+      proxy:    [default]
+    variables:
+      DB_NAME: reviews_reviews
+
   seller-gui-backend:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_SELLER_GUI_BACKEND_PATH:-seller-gui/seller-gui-backend}
+    path: ${APPS_ROOT}/seller-gui/seller-gui-backend
     repository: git@gitlab.com:greensight/ensi/seller-gui/seller-gui-backend
     tags:
       - code
@@ -184,7 +533,7 @@ services:
 
   seller-gui-frontend:
     extends: nodejs-next-dev
-    path: ${APPS_ROOT}/${SVC_SELLER_GUI_FRONTEND_PATH:-seller-gui/seller-gui-frontend}
+    path: ${APPS_ROOT}/seller-gui/seller-gui-frontend
     variables:
       API_HOST: http://seller-gui-backend.${BASE_DOMAIN}
     repository: git@gitlab.com:greensight/ensi/seller-gui/seller-gui-frontend.git
@@ -195,34 +544,14 @@ services:
     dependencies:
       proxy:    [default]
 
-  admin-gui-frontend:
-    extends: nodejs-next-dev
-    path: ${APPS_ROOT}/${SVC_ADMIN_GUI_FRONTEND_PATH:-admin-gui/admin-gui-frontend}
-    variables:
-      API_HOST: http://admin-gui-backend.${BASE_DOMAIN}
-    repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-frontend.git
-    tags:
-      - code
-      - app
-      - app-front
-    dependencies:
-      proxy:    [default]
 
-  catalog-catalog-cache-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CATALOG_CATALOG_CACHE_GO_PATH:-catalog/catalog-cache-go}
-    repository: git@gitlab.com:greensight/ensi/catalog/catalog-cache-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
+  ######################
+  #     deprecated     #
+  ######################
 
   catalog-catalog-cache:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CATALOG_CATALOG_CACHE_PATH:-catalog/catalog-cache}
+    path: ${APPS_ROOT}/catalog/catalog-cache
     repository: git@gitlab.com:greensight/ensi/catalog/catalog-cache.git
     tags:
       - code
@@ -237,7 +566,7 @@ services:
 
   catalog-feed:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CATALOG_FEED_PATH:-catalog/feed}
+    path: ${APPS_ROOT}/catalog/feed
     repository: git@gitlab.com:greensight/ensi/catalog/feed.git
     tags:
       - code
@@ -249,24 +578,9 @@ services:
     variables:
       DB_NAME: catalog_feed
 
-  catalog-feed-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CATALOG_FEED_GO_PATH:-catalog/feed-go}
-    repository: git@gitlab.com:greensight/ensi/catalog/feed-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: catalog_feed
-
   catalog-offers:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CATALOG_OFFERS_PATH:-catalog/offers}
+    path: ${APPS_ROOT}/catalog/offers
     repository: git@gitlab.com:greensight/ensi/catalog/offers.git
     tags:
       - code
@@ -278,24 +592,9 @@ services:
     variables:
       DB_NAME: catalog_offers
 
-  catalog-offers-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CATALOG_OFFERS_GO_PATH:-catalog/offers-go}
-    repository: git@gitlab.com:greensight/ensi/catalog/offers-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: catalog_offers
-
   catalog-pim:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CATALOG_PIM_PATH:-catalog/pim}
+    path: ${APPS_ROOT}/catalog/pim
     repository: git@gitlab.com:greensight/ensi/catalog/pim.git
     tags:
       - code
@@ -307,21 +606,9 @@ services:
     variables:
       DB_NAME: catalog_pim
 
-  catalog-pim-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CATALOG_PIM_GO_PATH:-catalog/pim-go}
-    repository: git@gitlab.com:greensight/ensi/catalog/pim-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-
   cms-cms:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CMS_CMS_PATH:-cms/cms}
+    path: ${APPS_ROOT}/cms/cms
     repository: git@gitlab.com:greensight/ensi/cms/cms.git
     tags:
       - code
@@ -333,24 +620,9 @@ services:
     variables:
       DB_NAME: cms_cms
 
-  cms-cms-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CMS_CMS_GO_PATH:-cms/cms-go}
-    repository: git@gitlab.com:greensight/ensi/cms/cms-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      database: [default, hook]
-      proxy:    [default]
-    variables:
-      DB_NAME: cms_cms
-
   communication-communication:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_COMMUNICATION_COMMUNICATION_PATH:-communication/communication}
+    path: ${APPS_ROOT}/communication/communication
     repository: git@gitlab.com:greensight/ensi/communication/communication.git
     tags:
       - code
@@ -362,24 +634,9 @@ services:
     variables:
       DB_NAME: communication_communication_manager
 
-  communication-communication-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_COMMUNICATION_COMMUNICATION_GO_PATH:-communication/communication-go}
-    repository: git@gitlab.com:greensight/ensi/communication/communication-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: communication_communication_manager
-
   communication-im:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_COMMUNICATION_INTERNAL_MESSENGER_PATH:-communication/internal-messenger}
+    path: ${APPS_ROOT}/communication/internal-messenger
     repository: git@gitlab.com:greensight/ensi/communication/internal-messenger.git
     tags:
       - code
@@ -391,24 +648,20 @@ services:
     variables:
       DB_NAME: communication_internal_messenger
 
-  communication-im-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_COMMUNICATION_INTERNAL_MESSENGER_GO_PATH:-communication/internal-messenger-go}
-    repository: git@gitlab.com:greensight/ensi/communication/internal-messenger-go.git
+  customer-api-gateway:
+    extends: swoole-8.4
+    path: ${APPS_ROOT}/customer-gui/customer-api-gateway
+    repository: git@gitlab.com:greensight/ensi/customer-gui/customer-api-gateway.git
     tags:
       - code
       - app
-      - app-go
       - backend
     dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: communication_internal_messenger
+      proxy:    [default]
 
   customers-crm:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CRM_PATH:-customers/crm}
+    path: ${APPS_ROOT}/customers/crm
     repository: git@gitlab.com:greensight/ensi/customers/crm.git
     tags:
       - code
@@ -421,23 +674,23 @@ services:
     variables:
       DB_NAME: customers_crm
 
-  customers-crm-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CRM_GO_PATH:-customers/crm-go}
-    repository: git@gitlab.com:greensight/ensi/customers/crm-go.git
+  customers-customer-auth:
+    extends: swoole-8.4
+    path: ${APPS_ROOT}/customers/customer-auth
+    repository: git@gitlab.com:greensight/ensi/customers/customer-auth.git
     tags:
       - code
       - app
       - backend
     dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
+      database: [default, hook]
+      proxy:    [default]
     variables:
-      DB_NAME: customers_crm
+      DB_NAME: customers_customer_auth
 
   customers-customers:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMERS_PATH:-customers/customers}
+    path: ${APPS_ROOT}/customers/customers
     repository: git@gitlab.com:greensight/ensi/customers/customers.git
     tags:
       - code
@@ -450,75 +703,9 @@ services:
     variables:
       DB_NAME: customers_customers
 
-  customers-customers-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMERS_GO_PATH:-customers/customers-go}
-    repository: git@gitlab.com:greensight/ensi/customers/customers-go.git
-    tags:
-      - code
-      - app
-      - backend
-    dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: customers_customers
-
-  customers-customer-auth:
-    extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMER_AUTH_PATH:-customers/customer-auth}
-    repository: git@gitlab.com:greensight/ensi/customers/customer-auth.git
-    tags:
-      - code
-      - app
-      - backend
-    dependencies:
-      database: [default, hook]
-      proxy:    [default]
-    variables:
-      DB_NAME: customers_customer_auth
-
-  customers-customer-auth-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMER_AUTH_GO_PATH:-customers/customer-auth-go}
-    repository: git@gitlab.com:greensight/ensi/customers/customer-auth-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: customers_customer_auth
-
-  customer-api-gateway:
-    extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_CUSTOMER_GUI_CUSTOMER_API_GATEWAY_PATH:-customer-gui/customer-api-gateway}
-    repository: git@gitlab.com:greensight/ensi/customer-gui/customer-api-gateway.git
-    tags:
-      - code
-      - app
-      - backend
-    dependencies:
-      proxy:    [default]
-
-  customer-api-gateway-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_CUSTOMER_GUI_CUSTOMER_API_GATEWAY_PATH:-customer-gui/customer-api-gateway-go}
-    repository: git@gitlab.com:greensight/ensi/customer-gui/customer-api-gateway-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy:    [default]
-
   logistic-geo:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_LOGISTIC_GEO_PATH:-logistic/geo}
+    path: ${APPS_ROOT}/logistic/geo
     repository: git@gitlab.com:greensight/ensi/logistic/geo.git
     tags:
       - code
@@ -530,24 +717,9 @@ services:
     variables:
       DB_NAME: logistic_geo
 
-  logistic-geo-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_LOGISTIC_GEO_GO_PATH:-logistic/geo-go}
-    repository: git@gitlab.com:greensight/ensi/logistic/geo-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [default]
-      database: [default, hook]
-    variables:
-      DB_NAME: logistic_geo
-
   logistic-logistic:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_LOGISTIC_LOGISTIC_PATH:-logistic/logistic}
+    path: ${APPS_ROOT}/logistic/logistic
     repository: git@gitlab.com:greensight/ensi/logistic/logistic.git
     tags:
       - code
@@ -560,24 +732,9 @@ services:
       DB_NAME: logistic_logistic
       DB_EXT: postgis
 
-  logistic-logistic-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_LOGISTIC_LOGISTIC_GO_PATH:-logistic/logistic-go}
-    repository: git@gitlab.com:greensight/ensi/logistic/logistic-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: logistic_logistic
-
   marketing-marketing:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_MARKETING_MARKETING_PATH:-marketing/marketing}
+    path: ${APPS_ROOT}/marketing/marketing
     repository: git@gitlab.com:greensight/ensi/marketing/marketing.git
     tags:
       - code
@@ -589,24 +746,9 @@ services:
     variables:
       DB_NAME: marketing_marketing
 
-  marketing-marketing-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_MARKETING_MARKETING_GO_PATH:-marketing/marketing-go}
-    repository: git@gitlab.com:greensight/ensi/marketing/marketing-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [default]
-      database: [default, hook]
-    variables:
-      DB_NAME: marketing_marketing
-
   orders-baskets:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_ORDERS_BASKETS_PATH:-orders/baskets}
+    path: ${APPS_ROOT}/orders/baskets
     repository: git@gitlab.com:greensight/ensi/orders/baskets.git
     tags:
       - code
@@ -618,24 +760,9 @@ services:
     variables:
       DB_NAME: orders_baskets
 
-  orders-baskets-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_ORDERS_BASKETS_GO_PATH:-orders/baskets-go}
-    repository: git@gitlab.com:greensight/ensi/orders/baskets-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [default]
-      database: [default, hook]
-    variables:
-      DB_NAME: orders_baskets
-
   orders-oms:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_ORDERS_OMS_PATH:-orders/oms}
+    path: ${APPS_ROOT}/orders/oms
     repository: git@gitlab.com:greensight/ensi/orders/oms.git
     tags:
       - code
@@ -647,21 +774,9 @@ services:
     variables:
       DB_NAME: orders_oms
 
-  orders-oms-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_ORDERS_OMS_GO_PATH:-orders/oms-go}
-    repository: git@gitlab.com:greensight/ensi/orders/oms-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-
   orders-packing:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_ORDERS_PACKING_PATH:-orders/packing}
+    path: ${APPS_ROOT}/orders/packing
     repository: git@gitlab.com:greensight/ensi/orders/packing.git
     tags:
       - code
@@ -673,39 +788,9 @@ services:
     variables:
       DB_NAME: orders_packing
 
-  orders-packing-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_ORDERS_PACKING_GO_PATH:-orders/packing-go}
-    repository: git@gitlab.com:greensight/ensi/orders/packing-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [default]
-      database: [default, hook]
-    variables:
-      DB_NAME: orders_packing
-
-  reviews-reviews:
-    extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_REVIEWS_REVIEWS_PATH:-reviews/reviews}
-    repository: git@gitlab.com:greensight/ensi/reviews/reviews.git
-    tags:
-      - code
-      - app
-      - app-php
-      - backend
-    dependencies:
-      database: [default, hook]
-      proxy:    [default]
-    variables:
-      DB_NAME: reviews_reviews
-
   units-action-audit:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_UNITS_ACTION_AUDIT_PATH:-units/action-audit}
+    path: ${APPS_ROOT}/units/action-audit
     repository: git@gitlab.com:greensight/ensi/units/action-audit.git
     tags:
       - code
@@ -717,24 +802,9 @@ services:
     variables:
       DB_NAME: units_action_audit
 
-  units-action-audit-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_UNITS_ACTION_AUDIT_GO_PATH:-units/action-audit-go}
-    repository: git@gitlab.com:greensight/ensi/units/action-audit-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [default]
-      database: [default, hook]
-    variables:
-      DB_NAME: units_action_audit
-
   units-admin-auth:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_UNITS_ADMIN_AUTH_PATH:-units/admin-auth}
+    path: ${APPS_ROOT}/units/admin-auth
     repository: git@gitlab.com:greensight/ensi/units/admin-auth.git
     tags:
       - code
@@ -746,24 +816,9 @@ services:
     variables:
       DB_NAME: units_admin_auth
 
-  units-admin-auth-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_UNITS_ADMIN_AUTH_GO_PATH:-units/admin-auth-go}
-    repository: git@gitlab.com:greensight/ensi/units/admin-auth-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [ default ]
-      database: [ default, hook ]
-    variables:
-      DB_NAME: units_admin_auth
-
   units-bu:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_UNITS_BU_PATH:-units/bu}
+    path: ${APPS_ROOT}/units/bu
     repository: git@gitlab.com:greensight/ensi/units/bu.git
     tags:
       - code
@@ -775,24 +830,9 @@ services:
     variables:
       DB_NAME: units_bu
 
-  units-bu-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_UNITS_BU_GO_PATH:-units/bu-go}
-    repository: git@gitlab.com:greensight/ensi/units/bu-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy: [default]
-      database: [default, hook]
-    variables:
-      DB_NAME: units_bu
-
   units-seller-auth:
     extends: swoole-8.4
-    path: ${APPS_ROOT}/${SVC_UNITS_SELLER_AUTH_PATH:-units/seller-auth}
+    path: ${APPS_ROOT}/units/seller-auth
     repository: git@gitlab.com:greensight/ensi/units/seller-auth.git
     tags:
       - code
@@ -804,62 +844,12 @@ services:
     variables:
       DB_NAME: units_seller_auth
 
-  units-seller-auth-go:
-    extends: go
-    path: ${APPS_ROOT}/${SVC_UNITS_SELLER_AUTH_GO_PATH:-units/seller-auth-go}
-    repository: git@gitlab.com:greensight/ensi/units/seller-auth-go.git
-    tags:
-      - code
-      - app
-      - app-go
-      - backend
-    dependencies:
-      proxy:    [default]
-      database: [default, hook]
-    variables:
-      DB_NAME: units_seller_auth
-
 modules:
-  communication-manager-client-php:
-    path: ${PACKAGES_PATH}/communication-manager-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/communication-manager-client-php
-    repository: git@gitlab.com:greensight/ensi/communication/clients/communication-manager-client-php.git
-    tags:
-      - code
-      - lib
-  communication-manager-client-go:
-    path: ${PACKAGES_PATH}/communication-manager-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/communication-manager-client-go
-    repository: git@gitlab.com:greensight/ensi/communication/clients/communication-manager-client-go.git
-    tags:
-      - code
-      - lib
-  internal-messenger-client-php:
-    path: ${PACKAGES_PATH}/internal-messenger-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/internal-messenger-client-php
-    repository: git@gitlab.com:greensight/ensi/communication/clients/internal-messenger-client-php.git
-    tags:
-      - code
-      - lib
-  admin-auth-client-php:
-    path: ${PACKAGES_PATH}/admin-auth-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/admin-auth-client-php
-    repository: git@gitlab.com:greensight/ensi/units/clients/admin-auth-client-php.git
-    tags:
-      - code
-      - lib
-  action-audit-client-php:
-    path: ${PACKAGES_PATH}/action-audit-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/action-audit-client-php
-    repository: git@gitlab.com:greensight/ensi/units/clients/action-audit-client-php.git
-    tags:
-      - code
-      - lib
+
+  ######################
+  #       actual       #
+  ######################
+
   action-audit-client-go:
     path: ${PACKAGES_PATH}/action-audit-client-go
     hosted_in: cms-cms
@@ -868,14 +858,7 @@ modules:
     tags:
       - code
       - lib
-  action-audit-event-producer:
-    path: ${PACKAGES_PATH}/action-audit-event-producer
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/action-audit-event-producer
-    repository: git@gitlab.com:greensight/ensi/packages/action-audit-event-producer.git
-    tags:
-      - code
-      - lib
+
   action-audit-event-producer-go:
     path: ${PACKAGES_PATH}/action-audit-event-producer-go
     hosted_in: cms-cms
@@ -884,126 +867,7 @@ modules:
     tags:
       - code
       - lib
-  seller-auth-client-php:
-    path: ${PACKAGES_PATH}/seller-auth-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/seller-auth-client-php
-    repository: git@gitlab.com:greensight/ensi/units/clients/seller-auth-client-php.git
-    tags:
-      - code
-      - lib
-  bu-client-php:
-    path: ${PACKAGES_PATH}/bu-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/bu-client-php
-    repository: git@gitlab.com:greensight/ensi/units/clients/bu-client-php.git
-    tags:
-      - code
-      - lib
-  bu-client-go:
-    path: ${PACKAGES_PATH}/bu-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/bu-client-go
-    repository: git@gitlab.com:greensight/ensi/units/clients/bu-client-go.git
-    tags:
-      - code
-      - lib
-  marketing-client-php:
-    path: ${PACKAGES_PATH}/marketing-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/marketing-client-php
-    repository: git@gitlab.com:greensight/ensi/marketing/clients/marketing-client-php.git
-    tags:
-      - code
-      - lib
-  marketing-client-go:
-    path: ${PACKAGES_PATH}/marketing-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/marketing-client-go
-    repository: git@gitlab.com:greensight/ensi/marketing/clients/marketing-client-go.git
-    tags:
-      - code
-      - lib
-  catalog-cache-client-php:
-    path: ${PACKAGES_PATH}/catalog-cache-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/catalog-cache-client-php
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/catalog-cache-client-php.git
-    tags:
-      - code
-      - lib
-  catalog-cache-client-go:
-    path: ${PACKAGES_PATH}/catalog-cache-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/catalog-cache-client-go
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/catalog-cache-client-go.git
-    tags:
-      - code
-      - lib
-  pim-client-php:
-    path: ${PACKAGES_PATH}/pim-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/pim-client-php
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/pim-client-php.git
-    tags:
-      - code
-      - lib
-  pim-client-go:
-    path: ${PACKAGES_PATH}/pim-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/pim-client-go
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/pim-client-go.git
-    tags:
-      - code
-      - lib
-  offers-client-php:
-    path: ${PACKAGES_PATH}/offers-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/offers-client-php
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/offers-client-php.git
-    tags:
-      - code
-      - lib
-  offers-client-go:
-    path: ${PACKAGES_PATH}/offers-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/offers-client-go
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/offers-client-go.git
-    tags:
-      - code
-      - lib
-  oms-client-php:
-    path: ${PACKAGES_PATH}/oms-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/oms-client-php
-    repository: git@gitlab.com:greensight/ensi/orders/clients/oms-client-php.git
-    tags:
-      - code
-      - lib
-  oms-client-go:
-    path: ${PACKAGES_PATH}/oms-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/oms-client-go
-    repository: git@gitlab.com:greensight/ensi/orders/clients/oms-client-go.git
-    tags:
-      - code
-      - lib
-  packing-client-php:
-    path: ${PACKAGES_PATH}/packing-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/packing-client-php
-    repository: git@gitlab.com:greensight/ensi/orders/clients/packing-client-php.git
-    tags:
-      - code
-      - lib
-  baskets-client-php:
-    path: ${PACKAGES_PATH}/baskets-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/baskets-client-php
-    repository: git@gitlab.com:greensight/ensi/orders/clients/baskets-client-php.git
-    tags:
-      - code
-      - lib
+
   baskets-client-go:
     path: ${PACKAGES_PATH}/baskets-client-go
     hosted_in: cms-cms
@@ -1012,30 +876,25 @@ modules:
     tags:
       - code
       - lib
-  logistic-client-php:
-    path: ${PACKAGES_PATH}/logistic-client-php
+
+  bu-client-go:
+    path: ${PACKAGES_PATH}/bu-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/logistic-client-php
-    repository: git@gitlab.com:greensight/ensi/logistic/clients/logistic-client-php.git
+    exec_path: ${PACKAGES_PATH}/bu-client-go
+    repository: git@gitlab.com:greensight/ensi/units/clients/bu-client-go.git
     tags:
       - code
       - lib
-  logistic-client-go:
-    path: ${PACKAGES_PATH}/logistic-client-go
+
+  catalog-cache-client-go:
+    path: ${PACKAGES_PATH}/catalog-cache-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/logistic-client-go
-    repository: git@gitlab.com:greensight/ensi/logistic/clients/logistic-client-go.git
+    exec_path: ${PACKAGES_PATH}/catalog-cache-client-go
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/catalog-cache-client-go.git
     tags:
       - code
       - lib
-  cms-client-php:
-    path: ${PACKAGES_PATH}/cms-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/cms-client-php
-    repository: git@gitlab.com:greensight/ensi/cms/clients/cms-client-php.git
-    tags:
-      - code
-      - lib
+
   cms-client-go:
     path: ${PACKAGES_PATH}/cms-client-go
     hosted_in: cms-cms
@@ -1044,46 +903,16 @@ modules:
     tags:
       - code
       - lib
-  customer-auth-client-php:
-    path: ${PACKAGES_PATH}/customer-auth-client-php
+
+  communication-manager-client-go:
+    path: ${PACKAGES_PATH}/communication-manager-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/customer-auth-client-php
-    repository: git@gitlab.com:greensight/ensi/customers/clients/customer-auth-client-php.git
+    exec_path: ${PACKAGES_PATH}/communication-manager-client-go
+    repository: git@gitlab.com:greensight/ensi/communication/clients/communication-manager-client-go.git
     tags:
       - code
       - lib
-  customer-auth-client-go:
-    path: ${PACKAGES_PATH}/customer-auth-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/customer-auth-client-go
-    repository: git@gitlab.com:greensight/ensi/customers/clients/customer-auth-client-go.git
-    tags:
-      - code
-      - lib
-  customers-client-php:
-    path: ${PACKAGES_PATH}/customers-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/customers-client-php
-    repository: git@gitlab.com:greensight/ensi/customers/clients/customers-client-php.git
-    tags:
-      - code
-      - lib
-  customers-client-go:
-    path: ${PACKAGES_PATH}/customers-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/customers-client-go
-    repository: git@gitlab.com:greensight/ensi/customers/clients/customers-client-go.git
-    tags:
-      - code
-      - lib
-  crm-client-php:
-    path: ${PACKAGES_PATH}/crm-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/crm-client-php
-    repository: git@gitlab.com:greensight/ensi/customers/clients/crm-client-php.git
-    tags:
-      - code
-      - lib
+
   crm-client-go:
     path: ${PACKAGES_PATH}/crm-client-go
     hosted_in: cms-cms
@@ -1092,14 +921,25 @@ modules:
     tags:
       - code
       - lib
-  feed-client-php:
-    path: ${PACKAGES_PATH}/feed-client-php
+
+  customer-auth-client-go:
+    path: ${PACKAGES_PATH}/customer-auth-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/feed-client-php
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/feed-client-php.git
+    exec_path: ${PACKAGES_PATH}/customer-auth-client-go
+    repository: git@gitlab.com:greensight/ensi/customers/clients/customer-auth-client-go.git
     tags:
       - code
       - lib
+
+  customers-client-go:
+    path: ${PACKAGES_PATH}/customers-client-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/customers-client-go
+    repository: git@gitlab.com:greensight/ensi/customers/clients/customers-client-go.git
+    tags:
+      - code
+      - lib
+
   feed-client-go:
     path: ${PACKAGES_PATH}/feed-client-go
     hosted_in: cms-cms
@@ -1108,30 +948,7 @@ modules:
     tags:
       - code
       - lib
-  reviews-client-php:
-    path: ${PACKAGES_PATH}/reviews-client-php
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/reviews-client-php
-    repository: git@gitlab.com:greensight/ensi/reviews/clients/reviews-client-php.git
-    tags:
-      - code
-      - lib
-  reviews-client-go:
-    path: ${PACKAGES_PATH}/reviews-client-go
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/reviews-client-go
-    repository: git@gitlab.com:greensight/ensi/reviews/clients/reviews-client-go.git
-    tags:
-      - code
-      - lib
-  cloud-api-sdk-php:
-    path: ${PACKAGES_PATH}/${PKG_CLOUD_API_SDK_PHP_PATH:-cloud-api-sdk-php}
-    hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/${PKG_CLOUD_API_SDK_PHP_PATH:-cloud-api-sdk-php}
-    repository: git@gitlab.com:greensight/ensi/catalog/clients/cloud-api-sdk-php.git
-    tags:
-      - code
-      - lib
+
   goravel-ensi-http-client:
     path: ${PACKAGES_PATH}/goravel-ensi-http-client
     hosted_in: cms-cms
@@ -1140,54 +957,75 @@ modules:
     tags:
       - code
       - lib
-  php-user-types:
-    path: ${PACKAGES_PATH}/php-user-types
+
+  logistic-client-go:
+    path: ${PACKAGES_PATH}/logistic-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/php-user-types
-    repository: git@gitlab.com:greensight/ensi/packages/php-user-types.git
+    exec_path: ${PACKAGES_PATH}/logistic-client-go
+    repository: git@gitlab.com:greensight/ensi/logistic/clients/logistic-client-go.git
     tags:
       - code
       - lib
-  laravel-ensi-filesystem:
-    path: ${PACKAGES_PATH}/laravel-ensi-filesystem
+
+  marketing-client-go:
+    path: ${PACKAGES_PATH}/marketing-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/laravel-ensi-filesystem
-    repository: git@gitlab.com:greensight/ensi/packages/laravel-ensi-filesystem.git
+    exec_path: ${PACKAGES_PATH}/marketing-client-go
+    repository: git@gitlab.com:greensight/ensi/marketing/clients/marketing-client-go.git
     tags:
       - code
       - lib
-  laravel-ensi-audit:
-    path: ${PACKAGES_PATH}/laravel-ensi-audit
+
+  offers-client-go:
+    path: ${PACKAGES_PATH}/offers-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/laravel-ensi-audit
-    repository: git@gitlab.com:greensight/ensi/packages/laravel-ensi-audit.git
+    exec_path: ${PACKAGES_PATH}/offers-client-go
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/offers-client-go.git
     tags:
       - code
       - lib
-  laravel-channel-helper:
-    path: ${PACKAGES_PATH}/laravel-channel-helper
+
+  oms-client-go:
+    path: ${PACKAGES_PATH}/oms-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/laravel-channel-helper
-    repository: git@gitlab.com:greensight/ensi/packages/laravel-channel-helper.git
+    exec_path: ${PACKAGES_PATH}/oms-client-go
+    repository: git@gitlab.com:greensight/ensi/orders/clients/oms-client-go.git
     tags:
       - code
       - lib
-  openapi-client-generator-php-templates:
-    path: ${PACKAGES_PATH}/openapi-client-generator-php-templates
+
+  pim-client-go:
+    path: ${PACKAGES_PATH}/pim-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/openapi-client-generator-php-templates
-    repository: git@gitlab.com:greensight/ensi/packages/openapi-client-generator-php-templates.git
+    exec_path: ${PACKAGES_PATH}/pim-client-go
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/pim-client-go.git
     tags:
       - code
       - lib
-  openapi-server-generator-templates:
-    path: ${PACKAGES_PATH}/openapi-server-generator-templates
+
+  reviews-client-go:
+    path: ${PACKAGES_PATH}/reviews-client-go
     hosted_in: cms-cms
-    exec_path: ${PACKAGES_PATH}/openapi-server-generator-templates
-    repository: git@gitlab.com:greensight/ensi/packages/openapi-server-generator-templates.git
+    exec_path: ${PACKAGES_PATH}/reviews-client-go
+    repository: git@gitlab.com:greensight/ensi/reviews/clients/reviews-client-go.git
     tags:
       - code
       - lib
+
+
+  ######################
+  #       legacy       #
+  ######################
+
+  admin-auth-client-php:
+    path: ${PACKAGES_PATH}/admin-auth-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/admin-auth-client-php
+    repository: git@gitlab.com:greensight/ensi/units/clients/admin-auth-client-php.git
+    tags:
+      - code
+      - lib
+
   backend-service-skeleton:
     path: ${PACKAGES_PATH}/backend-service-skeleton
     hosted_in: cms-cms
@@ -1196,3 +1034,252 @@ modules:
     tags:
       - code
       - lib
+
+  cloud-api-sdk-php:
+    path: ${PACKAGES_PATH}/cloud-api-sdk-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/cloud-api-sdk-php
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/cloud-api-sdk-php.git
+    tags:
+      - code
+      - lib
+
+  internal-messenger-client-php:
+    path: ${PACKAGES_PATH}/internal-messenger-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/internal-messenger-client-php
+    repository: git@gitlab.com:greensight/ensi/communication/clients/internal-messenger-client-php.git
+    tags:
+      - code
+      - lib
+
+  laravel-channel-helper:
+    path: ${PACKAGES_PATH}/laravel-channel-helper
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/laravel-channel-helper
+    repository: git@gitlab.com:greensight/ensi/packages/laravel-channel-helper.git
+    tags:
+      - code
+      - lib
+
+  laravel-ensi-audit:
+    path: ${PACKAGES_PATH}/laravel-ensi-audit
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/laravel-ensi-audit
+    repository: git@gitlab.com:greensight/ensi/packages/laravel-ensi-audit.git
+    tags:
+      - code
+      - lib
+
+  laravel-ensi-filesystem:
+    path: ${PACKAGES_PATH}/laravel-ensi-filesystem
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/laravel-ensi-filesystem
+    repository: git@gitlab.com:greensight/ensi/packages/laravel-ensi-filesystem.git
+    tags:
+      - code
+      - lib
+
+  openapi-client-generator-php-templates:
+    path: ${PACKAGES_PATH}/openapi-client-generator-php-templates
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/openapi-client-generator-php-templates
+    repository: git@gitlab.com:greensight/ensi/packages/openapi-client-generator-php-templates.git
+    tags:
+      - code
+      - lib
+
+  openapi-server-generator-templates:
+    path: ${PACKAGES_PATH}/openapi-server-generator-templates
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/openapi-server-generator-templates
+    repository: git@gitlab.com:greensight/ensi/packages/openapi-server-generator-templates.git
+    tags:
+      - code
+      - lib
+
+  packing-client-php:
+    path: ${PACKAGES_PATH}/packing-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/packing-client-php
+    repository: git@gitlab.com:greensight/ensi/orders/clients/packing-client-php.git
+    tags:
+      - code
+      - lib
+
+  php-user-types:
+    path: ${PACKAGES_PATH}/php-user-types
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/php-user-types
+    repository: git@gitlab.com:greensight/ensi/packages/php-user-types.git
+    tags:
+      - code
+      - lib
+
+  seller-auth-client-php:
+    path: ${PACKAGES_PATH}/seller-auth-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/seller-auth-client-php
+    repository: git@gitlab.com:greensight/ensi/units/clients/seller-auth-client-php.git
+    tags:
+      - code
+      - lib
+
+
+  ######################
+  #     deprecated     #
+  ######################
+
+  action-audit-client-php:
+    path: ${PACKAGES_PATH}/action-audit-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/action-audit-client-php
+    repository: git@gitlab.com:greensight/ensi/units/clients/action-audit-client-php.git
+    tags:
+      - code
+      - lib
+
+  action-audit-event-producer:
+    path: ${PACKAGES_PATH}/action-audit-event-producer
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/action-audit-event-producer
+    repository: git@gitlab.com:greensight/ensi/packages/action-audit-event-producer.git
+    tags:
+      - code
+      - lib
+
+  baskets-client-php:
+    path: ${PACKAGES_PATH}/baskets-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/baskets-client-php
+    repository: git@gitlab.com:greensight/ensi/orders/clients/baskets-client-php.git
+    tags:
+      - code
+      - lib
+
+  bu-client-php:
+    path: ${PACKAGES_PATH}/bu-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/bu-client-php
+    repository: git@gitlab.com:greensight/ensi/units/clients/bu-client-php.git
+    tags:
+      - code
+      - lib
+
+  catalog-cache-client-php:
+    path: ${PACKAGES_PATH}/catalog-cache-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/catalog-cache-client-php
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/catalog-cache-client-php.git
+    tags:
+      - code
+      - lib
+
+  cms-client-php:
+    path: ${PACKAGES_PATH}/cms-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/cms-client-php
+    repository: git@gitlab.com:greensight/ensi/cms/clients/cms-client-php.git
+    tags:
+      - code
+      - lib
+
+  communication-manager-client-php:
+    path: ${PACKAGES_PATH}/communication-manager-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/communication-manager-client-php
+    repository: git@gitlab.com:greensight/ensi/communication/clients/communication-manager-client-php.git
+    tags:
+      - code
+      - lib
+
+  crm-client-php:
+    path: ${PACKAGES_PATH}/crm-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/crm-client-php
+    repository: git@gitlab.com:greensight/ensi/customers/clients/crm-client-php.git
+    tags:
+      - code
+      - lib
+
+  customer-auth-client-php:
+    path: ${PACKAGES_PATH}/customer-auth-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/customer-auth-client-php
+    repository: git@gitlab.com:greensight/ensi/customers/clients/customer-auth-client-php.git
+    tags:
+      - code
+      - lib
+
+  customers-client-php:
+    path: ${PACKAGES_PATH}/customers-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/customers-client-php
+    repository: git@gitlab.com:greensight/ensi/customers/clients/customers-client-php.git
+    tags:
+      - code
+      - lib
+
+  feed-client-php:
+    path: ${PACKAGES_PATH}/feed-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/feed-client-php
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/feed-client-php.git
+    tags:
+      - code
+      - lib
+
+  logistic-client-php:
+    path: ${PACKAGES_PATH}/logistic-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/logistic-client-php
+    repository: git@gitlab.com:greensight/ensi/logistic/clients/logistic-client-php.git
+    tags:
+      - code
+      - lib
+
+  marketing-client-php:
+    path: ${PACKAGES_PATH}/marketing-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/marketing-client-php
+    repository: git@gitlab.com:greensight/ensi/marketing/clients/marketing-client-php.git
+    tags:
+      - code
+      - lib
+
+  offers-client-php:
+    path: ${PACKAGES_PATH}/offers-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/offers-client-php
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/offers-client-php.git
+    tags:
+      - code
+      - lib
+
+  oms-client-php:
+    path: ${PACKAGES_PATH}/oms-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/oms-client-php
+    repository: git@gitlab.com:greensight/ensi/orders/clients/oms-client-php.git
+    tags:
+      - code
+      - lib
+
+  pim-client-php:
+    path: ${PACKAGES_PATH}/pim-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/pim-client-php
+    repository: git@gitlab.com:greensight/ensi/catalog/clients/pim-client-php.git
+    tags:
+      - code
+      - lib
+
+  reviews-client-php:
+    path: ${PACKAGES_PATH}/reviews-client-php
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/reviews-client-php
+    repository: git@gitlab.com:greensight/ensi/reviews/clients/reviews-client-php.git
+    tags:
+      - code
+      - lib
+

@@ -1,0 +1,240 @@
+#!/bin/bash
+# Same shop bring-up as bootstrap-orders, on the Go service where that checkout exists.
+# Service names are fixed here. customers-crm-go and customers-customers-go are listed in
+# workspace.yaml, but those directories are not cloned, so CRM and customers stay on PHP.
+# Run after ./scripts/reset-state, from any directory.
+# Kafka consumers stay in tmux session ensi-orders-go.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+log() {
+    printf '\n== %s\n' "$*"
+}
+
+set_env() {
+    local file=$1 key=$2 value=$3
+    python3 - "$file" "$key" "$value" <<'PY'
+import sys
+path, key, value = sys.argv[1:]
+lines = open(path).read().splitlines()
+prefix = key + "="
+found = False
+out = []
+for line in lines:
+    if line.startswith(prefix):
+        out.append(prefix + value)
+        found = True
+    else:
+        out.append(line)
+if not found:
+    out.append(prefix + value)
+open(path, "w").write("\n".join(out) + "\n")
+PY
+}
+
+svc_path() {
+    elc vars "$1" | sed -En 's/^SVC_PATH=(.*)/\1/p'
+}
+
+artisan() {
+    local service=$1
+    shift
+    if [[ "$service" == *-go ]]; then
+        elc --no-tty exec -c "$service" /var/www/artisan "$@"
+    else
+        elc --no-tty exec -c "$service" php artisan "$@"
+    fi
+}
+
+password_client() {
+    local service=$1 name=$2
+    shift 2
+    local output id secret
+    output="$(artisan "$service" passport:client --password --name="$name" "$@" | sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g')"
+    id="$(printf '%s\n' "$output" | sed -n 's/^Client ID: //p' | tail -n 1)"
+    secret="$(printf '%s\n' "$output" | sed -n 's/^Client secret: //p' | tail -n 1)"
+    if [ -z "$id" ] || [ -z "$secret" ]; then
+        printf '%s\n' "$output" >&2
+        echo "passport:client on ${service} did not print a client id and secret" >&2
+        return 1
+    fi
+    printf '%s %s\n' "$id" "$secret"
+}
+
+wait_rows() {
+    local db=$1 sql=$2
+    local count
+    for _ in $(seq 1 90); do
+        count="$(elc --no-tty exec -c database psql -Upostgres -d "$db" -tAc "$sql" | tr -dc '0-9')"
+        if [ -n "$count" ] && [ "$count" -gt 0 ]; then
+            echo "$count"
+            return 0
+        fi
+        sleep 2
+    done
+    echo "no rows in ${db}: ${sql}" >&2
+    return 1
+}
+
+# Go where the service is cloned. PHP only where there is no Go checkout.
+services=(
+    admin-gui-backend
+    seller-gui-backend
+    catalog-catalog-cache-go
+    catalog-feed-go
+    catalog-offers-go
+    catalog-pim-go
+    cms-cms-go
+    communication-communication-go
+    communication-im-go
+    customers-crm
+    customers-customers
+    customers-customer-auth-go
+    customer-api-gateway-go
+    logistic-geo-go
+    logistic-logistic-go
+    marketing-marketing-go
+    orders-baskets-go
+    orders-oms-go
+    orders-packing-go
+    reviews-reviews
+    units-action-audit-go
+    units-admin-auth-go
+    units-bu-go
+    units-seller-auth-go
+)
+
+# customer-api-gateway-go has no database.
+migrate_services=(
+    admin-gui-backend
+    catalog-catalog-cache-go
+    catalog-feed-go
+    catalog-offers-go
+    catalog-pim-go
+    cms-cms-go
+    communication-communication-go
+    communication-im-go
+    customers-crm
+    customers-customers
+    customers-customer-auth-go
+    logistic-geo-go
+    logistic-logistic-go
+    marketing-marketing-go
+    orders-baskets-go
+    orders-oms-go
+    orders-packing-go
+    reviews-reviews
+    units-action-audit-go
+    units-admin-auth-go
+    units-bu-go
+    units-seller-auth-go
+)
+
+log "infrastructure"
+elc start proxy database redis kafka elastic
+"$root/scripts/create-dbs"
+"$root/scripts/create-topics"
+
+log "applications"
+elc start "${services[@]}"
+
+for service in "${migrate_services[@]}"; do
+    printf 'migrate %s\n' "$service"
+    if [[ "$service" == *-go ]]; then
+        artisan "$service" migrate
+    else
+        artisan "$service" migrate --force
+    fi
+done
+
+log "passport"
+artisan units-admin-auth-go passport:keys --force
+artisan units-seller-auth-go passport:keys --force
+artisan customers-customer-auth-go passport:keys --force
+
+read -r admin_id admin_secret <<<"$(password_client units-admin-auth-go admin-gui --no-interaction)"
+read -r seller_id seller_secret <<<"$(password_client units-seller-auth-go seller-gui)"
+read -r customer_id customer_secret <<<"$(password_client customers-customer-auth-go customer-api-gateway --no-interaction)"
+
+set_env "$(svc_path admin-gui-backend)/.env" UNITS_ADMIN_AUTH_SERVICE_CLIENT_ID "$admin_id"
+set_env "$(svc_path admin-gui-backend)/.env" UNITS_ADMIN_AUTH_SERVICE_CLIENT_SECRET "$admin_secret"
+set_env "$(svc_path seller-gui-backend)/.env" UNITS_SELLER_AUTH_SERVICE_CLIENT_ID "$seller_id"
+set_env "$(svc_path seller-gui-backend)/.env" UNITS_SELLER_AUTH_SERVICE_CLIENT_SECRET "$seller_secret"
+set_env "$(svc_path customer-api-gateway-go)/.env" CUSTOMERS_CUSTOMER_AUTH_SERVICE_CLIENT_ID "$customer_id"
+set_env "$(svc_path customer-api-gateway-go)/.env" CUSTOMERS_CUSTOMER_AUTH_SERVICE_CLIENT_SECRET "$customer_secret"
+
+elc restart admin-gui-backend seller-gui-backend customer-api-gateway-go
+
+tmux_session=ensi-orders-go
+log "tmux session ${tmux_session}"
+if tmux has-session -t "$tmux_session" 2>/dev/null; then
+    tmux kill-session -t "$tmux_session"
+fi
+tmux new-session -d -s "$tmux_session" -n offers-kafka -c "$root" \
+    "elc --no-tty exec -c catalog-offers-go /var/www/artisan kafka:consume published-products stores"
+tmux new-window -d -t "${tmux_session}:" -n cache-kafka -c "$root" \
+    "elc --no-tty exec -c catalog-catalog-cache-go /var/www/artisan kafka:consume offers brands categories properties property-directory-values actual-category-properties published-products published-images published-property-values category-product-links product-groups product-group-products"
+
+pim_env="$(svc_path catalog-pim-go)/.env"
+queue_connection=""
+if [ -f "$pim_env" ]; then
+    queue_connection="$(sed -n 's/^QUEUE_CONNECTION=//p' "$pim_env" | tail -n 1 || true)"
+fi
+if [ "$queue_connection" = "redis" ]; then
+    tmux new-window -d -t "${tmux_session}:" -n pim-queue -c "$root" \
+        "elc --no-tty exec -c catalog-pim-go /var/www/artisan queue:work"
+fi
+
+log "sellers, stores, catalog"
+# units-bu-go registers no seeders. One seller row is enough for the seller user.
+elc --no-tty exec -c database psql -Upostgres -d units_bu -c \
+    "INSERT INTO sellers (legal_name, status) SELECT 'Local seller', 1 WHERE NOT EXISTS (SELECT 1 FROM sellers);"
+
+bu_seller="$(elc --no-tty exec -c database psql -Upostgres -d units_bu -tAc 'select id from sellers order by id limit 1;' | tr -dc '0-9')"
+artisan units-seller-auth-go users:create \
+    --login=seller@example.com \
+    --password=secret \
+    --seller_id="$bu_seller" \
+    --active \
+    --first_name=Seller \
+    --last_name=Local \
+    --phone=+79990000001 \
+    --email=seller@example.com
+
+artisan units-admin-auth-go user:create-with-role admin secret
+
+# catalog-pim-go asks for confirmation when APP_ENV=production.
+printf 'yes\n' | artisan catalog-pim-go catalog:generate 20
+
+log "wait until offers exist"
+wait_rows catalog_offers 'select count(*) from offers' >/dev/null
+artisan catalog-offers-go debug:activate-all-offers
+wait_rows catalog_catalog_cache 'select count(*) from offers' >/dev/null
+
+log "storefront index and delivery prices"
+artisan catalog-catalog-cache-go elastic:index-migrate
+artisan catalog-catalog-cache-go offers:all-indexing
+artisan logistic-logistic-go db:seed --force
+
+log "buyer"
+# customer-auth-go CONFIRMATION_CODE=1234, so the issued code is fixed.
+curl -sS -X POST http://customer-api-gateway-go.ensi.127.0.0.1.nip.io/api/v1/auth/confirmation-code \
+  -H 'Content-Type: application/json' \
+  -d '{"phone":"+79990000002"}'
+printf '\n'
+curl -sS -X POST http://customer-api-gateway-go.ensi.127.0.0.1.nip.io/api/v1/auth/user \
+  -H 'Content-Type: application/json' \
+  -d '{"login":"buyer@example.com","password":"secret","code":"1234","first_name":"Buyer","last_name":"Local","phone":"+79990000002"}'
+
+cat <<EOF
+
+Ready.
+  admin:   admin / secret
+  seller:  seller@example.com / secret  (seller_id=${bu_seller})
+  buyer:   buyer@example.com / secret
+  gateway: http://customer-api-gateway-go.ensi.127.0.0.1.nip.io
+  tmux:    tmux attach -t ${tmux_session}
+EOF

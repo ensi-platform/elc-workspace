@@ -1,0 +1,26 @@
+#!/bin/bash
+# Wipe persisted state of local infra so the environment can be deployed from scratch.
+# Removes data of Postgres, Elasticsearch, Kafka and the file service (es), then recreates empty directories.
+
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+services=(database elastic kafka es)
+
+if command -v elc >/dev/null 2>&1; then
+    for service in "${services[@]}"; do
+        elc stop "$service" || true
+    done
+fi
+
+# Container processes own these directories, so deletion needs root.
+sudo rm -rf \
+    services/database/data \
+    services/elastic/data \
+    services/kafka/data \
+    services/es/data \
+    services/es/cache
+
+"$root/scripts/init"

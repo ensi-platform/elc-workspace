@@ -1,13 +1,26 @@
 #!/bin/bash
 
+create_database() {
+    local name=$1
+    local err
+    if err=$(elc --svc=database psql -Upostgres -c "create database ${name};" 2>&1); then
+        return 0
+    fi
+    if [[ "$err" == *"already exists"* ]]; then
+        return 0
+    fi
+    printf '%s\n' "$err" >&2
+    return 1
+}
+
 services=$(elc list --tag=app)
 
 for service in $services; do
     db=$(elc vars $service | sed -En 's/DB_NAME=(.*)/\1/p')
     if [ "$db" != "" ]; then
         printf "Create database %-50s" "${db}"
-        elc --svc=database psql -Upostgres -c "create database ${db};" &> /dev/null
-        elc --svc=database psql -Upostgres -c "create database ${db}_test;" &> /dev/null
+        create_database "${db}" || exit 1
+        create_database "${db}_test" || exit 1
         echo "    [OK]"
 
         extensions=$(elc vars $service | sed -En 's/DB_EXT=(.*)/\1/p' | tr ',' '\n')
