@@ -754,7 +754,7 @@ services:
   units-bu-go:
     extends: go
     path: ${APPS_ROOT}/${SVC_UNITS_BU_GO_PATH:-units/bu-go}
-    repository:
+    repository: git@gitlab.com:greensight/ensi/units/bu-go.git
     tags:
       - code
       - app
@@ -782,7 +782,7 @@ services:
   units-seller-auth-go:
     extends: go
     path: ${APPS_ROOT}/${SVC_UNITS_SELLER_AUTH_GO_PATH:-units/seller-auth-go}
-    repository:
+    repository: git@gitlab.com:greensight/ensi/units/seller-auth-go.git
     tags:
       - code
       - app
