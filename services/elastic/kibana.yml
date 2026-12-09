@@ -5,11 +5,12 @@ services:
     networks:
       - dev
     environment:
-      - "ELASTICSEARCH_URL=http://elastic.$BASE_DOMAIN:9200"
-      - "ELASTICSEARCH_HOSTS=http://elastic.$BASE_DOMAIN:9200"
+      - "ELASTICSEARCH_URL=http://ensi-elastic-app-1:9200"
+      - "ELASTICSEARCH_HOSTS=http://ensi-elastic-app-1:9200"
       - "XPACK_GRAPH_ENABLED=false"
       - "XPACK_ML_ENABLED=false"
       - "XPACK_REPORTING_ENABLED=false"
+      - "XPACK_SCREENSHOTTING_BROWSER_CHROMIUM_DISABLEDOWNLOAD=true"
       - "XPACK_WATCHER_ENABLED=false"
       - "VIRTUAL_HOST=$APP_NAME.$BASE_DOMAIN"
       - "VIRTUAL_PORT=5601"

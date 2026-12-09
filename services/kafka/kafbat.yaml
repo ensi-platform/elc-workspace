@@ -5,7 +5,7 @@
 kafka:
   clusters:
     - name: local
-      bootstrap-servers: kafka.ensi.127.0.0.1.nip.io:9092
+      bootstrap-servers: ensi-kafka-app-1:9092
 
       ssl:
         verify-ssl: false

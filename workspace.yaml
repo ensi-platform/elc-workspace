@@ -165,6 +165,7 @@ services:
     tags:
       - code
       - app
+      - app-php
       - backend
     dependencies:
       proxy:    [default]
@@ -176,6 +177,7 @@ services:
     tags:
       - code
       - app
+      - app-php
       - backend
     dependencies:
       proxy:    [default]
@@ -189,6 +191,7 @@ services:
     tags:
       - code
       - app
+      - app-front
     dependencies:
       proxy:    [default]
 
@@ -201,6 +204,7 @@ services:
     tags:
       - code
       - app
+      - app-front
     dependencies:
       proxy:    [default]
 
@@ -211,6 +215,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -251,6 +256,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -279,6 +285,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -307,6 +314,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -332,6 +340,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       database: [default, hook]
@@ -355,11 +364,12 @@ services:
 
   communication-communication-go:
     extends: go
-    path: ${APPS_ROOT}/${SVC_COMMUNICATION_COMMUNICATION_GO_PATH:-communication-communication-go}
-    repository: git@gitlab.com:greensight/ensi/communication-communication-go.git
+    path: ${APPS_ROOT}/${SVC_COMMUNICATION_COMMUNICATION_GO_PATH:-communication/communication-go}
+    repository: git@gitlab.com:greensight/ensi/communication/communication-go.git
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -388,6 +398,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -402,6 +413,7 @@ services:
     tags:
       - code
       - app
+      - app-php
       - backend
     dependencies:
       database: [default, hook]
@@ -416,6 +428,7 @@ services:
     tags:
       - code
       - app
+      - app-php
       - backend
     dependencies:
       database: [default, hook]
@@ -439,17 +452,18 @@ services:
 
   customers-customer-auth-go:
     extends: go
-    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMER_AUTH_GO_PATH:-customers-customer-auth-go}
+    path: ${APPS_ROOT}/${SVC_CUSTOMERS_CUSTOMER_AUTH_GO_PATH:-customers/customer-auth-go}
     repository: git@gitlab.com:greensight/ensi/customers/customer-auth-go.git
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
       database: [ default, hook ]
     variables:
-      DB_NAME: communication_internal_messenger
+      DB_NAME: customers_customer_auth
 
   customer-api-gateway:
     extends: swoole-8.4
@@ -469,6 +483,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy:    [default]
@@ -494,6 +509,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [default]
@@ -523,6 +539,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -551,6 +568,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [default]
@@ -579,6 +597,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [default]
@@ -607,6 +626,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -632,6 +652,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [default]
@@ -646,6 +667,7 @@ services:
     tags:
       - code
       - app
+      - app-php
       - backend
     dependencies:
       database: [default, hook]
@@ -674,6 +696,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [default]
@@ -702,6 +725,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [ default ]
@@ -730,6 +754,7 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy: [default]
@@ -758,12 +783,13 @@ services:
     tags:
       - code
       - app
+      - app-go
       - backend
     dependencies:
       proxy:    [default]
       database: [default, hook]
     variables:
-      DB_NAME: units_seller_auth_go
+      DB_NAME: units_seller_auth
 
 modules:
   communication-manager-client-php:

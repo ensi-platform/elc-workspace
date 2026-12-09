@@ -1,7 +1,6 @@
 services:
   app:
     image: $APP_IMAGE
-    hostname: "$APP_NAME.$BASE_DOMAIN"
     networks:
       - dev
     environment:
@@ -10,6 +9,9 @@ services:
       - "read_only_allow_delete=false"
       - "ES_JAVA_OPTS=-Xms${JAVA_MEMORY} -Xmx${JAVA_MEMORY}"
       - "xpack.security.enabled=false"
+      - "cluster.routing.allocation.disk.watermark.low=90%"
+      - "cluster.routing.allocation.disk.watermark.high=95%"
+      - "cluster.routing.allocation.disk.watermark.flood_stage=97%"
     ulimits:
       memlock:
         soft: -1

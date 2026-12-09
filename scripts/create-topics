@@ -1,7 +1,12 @@
 #!/bin/bash
 
-docker run --rm -it -v $PWD:/wd -w /wd --network=host dockerhub.greensight.ru/services/kafka-tools:v1 /app/main.py \
-  --bootstrap-server=127.0.0.1:9092 \
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+network=$(elc vars kafka | sed -En 's/^NETWORK=(.*)/\1/p')
+
+docker run --rm -it -v "$root:/wd" -w /wd --network="$network" dockerhub.greensight.ru/services/kafka-tools:v1 /app/main.py \
+  --bootstrap-server=ensi-kafka-app-1:9092 \
   --kafka-login=ensi --kafka-password=secret \
   --topics-file=scripts/kafka-topics.yaml \
   --topic-name=all

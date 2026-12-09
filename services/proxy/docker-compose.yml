@@ -5,6 +5,8 @@ services:
       - dev
     volumes:
       - "${SVC_PATH}/conf/proxy.conf:/etc/nginx/conf.d/proxy.conf:ro"
+      - "${SVC_PATH}/conf/workspace.conf:/etc/nginx/conf.d/workspace.conf:ro"
+      - "${SVC_PATH}/www/index.html:/usr/share/nginx/html/index.html:ro"
       - "/var/run/docker.sock:/tmp/docker.sock:ro"
     ports:
       - "80:80"
