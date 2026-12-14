@@ -519,6 +519,21 @@ services:
     variables:
       DB_NAME: reviews_reviews
 
+  reviews-reviews-go:
+    extends: go
+    path: ${APPS_ROOT}/reviews/reviews-go
+    repository: git@gitlab.com:greensight/ensi/reviews/reviews-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+      database: [ default, hook ]
+    variables:
+      DB_NAME: reviews_reviews
+
   seller-gui-backend:
     extends: swoole-8.4
     path: ${APPS_ROOT}/seller-gui/seller-gui-backend
