@@ -894,6 +894,15 @@ modules:
       - code
       - lib
 
+  admin-auth-client-go:
+    path: ${PACKAGES_PATH}/admin-auth-client-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/admin-auth-client-go
+    repository: git@gitlab.com:greensight/ensi/units/clients/admin-auth-client-go.git
+    tags:
+      - code
+      - lib
+
   baskets-client-go:
     path: ${PACKAGES_PATH}/baskets-client-go
     hosted_in: cms-cms
@@ -975,11 +984,29 @@ modules:
       - code
       - lib
 
+  geo-client-go:
+    path: ${PACKAGES_PATH}/geo-client-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/geo-client-go
+    repository: git@gitlab.com:greensight/ensi/logistic/clients/geo-client-go.git
+    tags:
+      - code
+      - lib
+
   goravel-ensi-http-client:
     path: ${PACKAGES_PATH}/goravel-ensi-http-client
     hosted_in: cms-cms
     exec_path: ${PACKAGES_PATH}/goravel-ensi-http-client
     repository: git@gitlab.com:greensight/ensi/packages/goravel-ensi-http-client.git
+    tags:
+      - code
+      - lib
+
+  internal-messenger-client-go:
+    path: ${PACKAGES_PATH}/internal-messenger-client-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/internal-messenger-client-go
+    repository: git@gitlab.com:greensight/ensi/communication/clients/internal-messenger-client-go.git
     tags:
       - code
       - lib
@@ -1020,6 +1047,15 @@ modules:
       - code
       - lib
 
+  packing-client-go:
+    path: ${PACKAGES_PATH}/packing-client-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/packing-client-go
+    repository: git@gitlab.com:greensight/ensi/orders/clients/packing-client-go.git
+    tags:
+      - code
+      - lib
+
   pim-client-go:
     path: ${PACKAGES_PATH}/pim-client-go
     hosted_in: cms-cms
@@ -1034,6 +1070,15 @@ modules:
     hosted_in: cms-cms
     exec_path: ${PACKAGES_PATH}/reviews-client-go
     repository: git@gitlab.com:greensight/ensi/reviews/clients/reviews-client-go.git
+    tags:
+      - code
+      - lib
+
+  seller-auth-client-go:
+    path: ${PACKAGES_PATH}/seller-auth-client-go
+    hosted_in: cms-cms
+    exec_path: ${PACKAGES_PATH}/seller-auth-client-go
+    repository: git@gitlab.com:greensight/ensi/units/clients/seller-auth-client-go.git
     tags:
       - code
       - lib
