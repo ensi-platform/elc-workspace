@@ -474,51 +474,6 @@ services:
     variables:
       DB_NAME: units_seller_auth
 
-
-  ######################
-  #       legacy       #
-  ######################
-
-  admin-gui-backend:
-    extends: swoole-8.4
-    path: ${APPS_ROOT}/admin-gui/admin-gui-backend
-    repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-backend.git
-    tags:
-      - code
-      - app
-      - app-php
-      - backend
-    dependencies:
-      proxy:    [default]
-
-  admin-gui-frontend:
-    extends: nodejs-next-dev
-    path: ${APPS_ROOT}/admin-gui/admin-gui-frontend
-    variables:
-      API_HOST: http://admin-gui-backend.${BASE_DOMAIN}
-    repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-frontend.git
-    tags:
-      - code
-      - app
-      - app-front
-    dependencies:
-      proxy:    [default]
-
-  reviews-reviews:
-    extends: swoole-8.4
-    path: ${APPS_ROOT}/reviews/reviews
-    repository: git@gitlab.com:greensight/ensi/reviews/reviews.git
-    tags:
-      - code
-      - app
-      - app-php
-      - backend
-    dependencies:
-      database: [default, hook]
-      proxy:    [default]
-    variables:
-      DB_NAME: reviews_reviews
-
   reviews-reviews-go:
     extends: go
     path: ${APPS_ROOT}/reviews/reviews-go
@@ -533,6 +488,35 @@ services:
       database: [ default, hook ]
     variables:
       DB_NAME: reviews_reviews
+
+  admin-gui-backend-go:
+    extends: go
+    path: ${APPS_ROOT}/admin-gui/admin-gui-backend-go
+    repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-backend-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+
+  ######################
+  #       legacy       #
+  ######################
+
+  admin-gui-frontend:
+    extends: nodejs-next-dev
+    path: ${APPS_ROOT}/admin-gui/admin-gui-frontend
+    variables:
+      API_HOST: http://admin-gui-backend.${BASE_DOMAIN}
+    repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-frontend.git
+    tags:
+      - code
+      - app
+      - app-front
+    dependencies:
+      proxy:    [default]
 
   seller-gui-backend:
     extends: swoole-8.4
@@ -563,6 +547,33 @@ services:
   ######################
   #     deprecated     #
   ######################
+
+  admin-gui-backend:
+    extends: swoole-8.4
+    path: ${APPS_ROOT}/admin-gui/admin-gui-backend
+    repository: git@gitlab.com:greensight/ensi/admin-gui/admin-gui-backend.git
+    tags:
+      - code
+      - app
+      - app-php
+      - backend
+    dependencies:
+      proxy:    [default]
+
+  reviews-reviews:
+    extends: swoole-8.4
+    path: ${APPS_ROOT}/reviews/reviews
+    repository: git@gitlab.com:greensight/ensi/reviews/reviews.git
+    tags:
+      - code
+      - app
+      - app-php
+      - backend
+    dependencies:
+      database: [default, hook]
+      proxy:    [default]
+    variables:
+      DB_NAME: reviews_reviews
 
   catalog-catalog-cache:
     extends: swoole-8.4
