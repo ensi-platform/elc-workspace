@@ -8,6 +8,11 @@ services:
         - USER_ID=$USER_ID
         - GROUP_ID=$GROUP_ID
     hostname: "$APP_NAME.$BASE_DOMAIN"
+    # Air's exclude_dir flag replaces the default list, so keep its four defaults.
+    command:
+      - "--build.exclude_dir=assets,tmp,vendor,testdata,node_modules,build,storage"
+      - "--build.poll=$GO_AIR_POLL"
+      - "--build.poll_interval=1000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
