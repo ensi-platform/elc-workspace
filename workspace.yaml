@@ -501,6 +501,18 @@ services:
     dependencies:
       proxy: [ default ]
 
+  seller-gui-backend-go:
+    extends: go
+    path: ${APPS_ROOT}/seller-gui/seller-gui-backend-go
+    repository: git@gitlab.com:greensight/ensi/seller-gui/seller-gui-backend-go.git
+    tags:
+      - code
+      - app
+      - app-go
+      - backend
+    dependencies:
+      proxy: [ default ]
+
   ######################
   #       legacy       #
   ######################
@@ -515,18 +527,6 @@ services:
       - code
       - app
       - app-front
-    dependencies:
-      proxy:    [default]
-
-  seller-gui-backend:
-    extends: swoole-8.4
-    path: ${APPS_ROOT}/seller-gui/seller-gui-backend
-    repository: git@gitlab.com:greensight/ensi/seller-gui/seller-gui-backend
-    tags:
-      - code
-      - app
-      - app-php
-      - backend
     dependencies:
       proxy:    [default]
 
@@ -559,6 +559,18 @@ services:
       - backend
     dependencies:
       proxy:    [default]
+
+  seller-gui-backend:
+    extends: swoole-8.4
+    path: ${APPS_ROOT}/seller-gui/seller-gui-backend
+    repository: git@gitlab.com:greensight/ensi/seller-gui/seller-gui-backend
+    tags:
+      - code
+      - app
+      - app-php
+      - backend
+    dependencies:
+      proxy: [ default ]
 
   reviews-reviews:
     extends: swoole-8.4
